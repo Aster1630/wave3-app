@@ -1,0 +1,23 @@
+[package]
+name = "wave3-gui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Settings window for the Wave:3"
+
+[dependencies]
+wave3-device.workspace = true
+wave3-ipc.workspace = true
+wave3-proto.workspace = true
+wave3-sound.workspace = true
+serde_json.workspace = true
+zbus.workspace = true
+futures-lite = "2"
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "wayland", "x11", "thread-pool", "linux-theme-detection", "crisp"] }
+
+[dev-dependencies]
+iced_test = "0.14"
