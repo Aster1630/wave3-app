@@ -6,10 +6,15 @@ use futures_lite::Stream;
 use iced::futures::channel::mpsc;
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};
+use std::sync::mpsc::channel;
+use std::time::Duration;
+use wave3_sound::control::limited;
 
 const FORMAT: [&str; 4] = ["--raw", "--format=s16", "--channels=1", "--rate=48000"];
 pub const SECONDS: usize = 5;
 const CLIP: usize = SECONDS * 48_000 * 2;
+/// How much longer than the clip recording or playing it may take.
+const SPARE: usize = 5;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
@@ -43,11 +48,18 @@ fn record(mic: Option<String>) -> Result<Vec<u8>, String> {
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|e| format!("Could not start pw-record: {e}"))?;
-    let mut clip = vec![0; CLIP];
-    let read = child.stdout.take().expect("stdout is piped").read_exact(&mut clip);
+    let mut audio = child.stdout.take().expect("stdout is piped");
+    let (sender, recorded) = channel();
+    std::thread::spawn(move || {
+        let mut clip = vec![0; CLIP];
+        let _ = sender.send(audio.read_exact(&mut clip).map(|()| clip));
+    });
+    let recorded = recorded.recv_timeout(Duration::from_secs((SECONDS + SPARE) as u64));
     let _ = child.kill();
     let _ = child.wait();
-    read.map_err(|_| "The recording stopped early.".to_string())?;
+    let clip = recorded
+        .map_err(|_| "The mic isn't sending any sound.".to_string())?
+        .map_err(|_| "The recording stopped early.".to_string())?;
     if clip.iter().all(|b| *b == 0) {
         return Err("The mic only sent silence. Is it muted?".into());
     }
@@ -55,7 +67,7 @@ fn record(mic: Option<String>) -> Result<Vec<u8>, String> {
 }
 
 fn play(clip: &[u8]) -> Result<(), String> {
-    let mut child = Command::new("pw-play")
+    let mut child = limited("pw-play", (SECONDS + SPARE) as u32)
         .args(FORMAT)
         .args(["-P", "{ node.name = wave3.playback }", "-"])
         .stdin(Stdio::piped())

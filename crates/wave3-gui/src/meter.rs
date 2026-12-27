@@ -6,6 +6,7 @@ use futures_lite::{Stream, StreamExt};
 use iced::futures::channel::mpsc;
 use std::io::Read;
 use std::process::{Child, Command, Stdio};
+use wave3_sound::control::limited;
 
 const RATE: usize = 48_000;
 /// 50 ms of 16-bit mono.
@@ -68,7 +69,7 @@ fn start(sender: mpsc::UnboundedSender<Reading>) -> Result<Recorder, String> {
 
 /// PipeWire's name for the mic.
 pub fn mic_name() -> Result<String, String> {
-    let dump = Command::new("pw-dump")
+    let dump = limited("pw-dump", 5)
         .output()
         .map_err(|e| format!("Could not ask PipeWire for the mic: {e}"))?;
     find_source(&dump.stdout)

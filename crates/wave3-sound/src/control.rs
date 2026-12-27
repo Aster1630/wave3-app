@@ -16,16 +16,25 @@ pub(crate) fn tied(program: &str) -> Command {
     command
 }
 
+/// A program that is stopped if it takes longer than this.
+pub fn limited(program: &str, seconds: u32) -> Command {
+    let mut command = Command::new("timeout");
+    command.args(["--kill-after=1", &seconds.to_string(), program]);
+    command
+}
+
 pub fn run(program: &str, args: &[&str]) -> Result<(), String> {
-    let output = Command::new(program)
+    let output = limited(program, 5)
         .args(args)
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("Could not run {program}: {e}"))?;
-    if output.status.success() {
-        return Ok(());
+    match output.status.code() {
+        Some(0) => Ok(()),
+        Some(124 | 137) | None => Err(format!("{program} didn't answer")),
+        Some(127) => Err(format!("{program} isn't installed")),
+        _ => Err(format!("{program} failed: {}", String::from_utf8_lossy(&output.stderr).trim())),
     }
-    Err(format!("{program} failed: {}", String::from_utf8_lossy(&output.stderr).trim()))
 }
 
 /// `volume` is 0 to 1. Never louder than full, whatever is passed in.
@@ -105,6 +114,13 @@ fn latest(first: (u32, Change), waiting: &Receiver<(u32, Change)>) -> Vec<(u32, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn commands_say_what_went_wrong() {
+        assert_eq!(run("true", &[]), Ok(()));
+        assert_eq!(run("no-such-program", &[]).unwrap_err(), "no-such-program isn't installed");
+        assert_eq!(limited("sleep", 1).arg("30").status().unwrap().code(), Some(124));
+    }
 
     #[test]
     fn only_the_newest_of_waiting_changes_counts() {

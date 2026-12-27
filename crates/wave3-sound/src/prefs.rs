@@ -91,8 +91,11 @@ impl SoundPrefs {
         }
     }
 
+    /// Apps at full volume aren't listed, so they are left out.
     pub fn save(&self, path: &Path) -> io::Result<()> {
-        files::write(path, &serde_json::to_string_pretty(self)?)
+        let mut tidy = self.clone();
+        tidy.mix.apps.retain(|_, levels| *levels != AppLevels::default());
+        files::write(path, &serde_json::to_string_pretty(&tidy)?)
     }
 
     pub fn wants_helper(&self) -> bool {
@@ -129,7 +132,9 @@ mod tests {
         mine.effects = Effects { on: true, low_cut: LowCut::Strong, bass: -3.0, ..mine.effects };
         let quiet = Level { volume: 0.25, mute: true };
         mine.mix.apps.insert("Zen".into(), AppLevels { stream: quiet, ..Default::default() });
-        mine.save(&path).unwrap();
+        let mut more = mine.clone();
+        more.mix.apps.insert("At full volume".into(), AppLevels::default());
+        more.save(&path).unwrap();
         assert_eq!(SoundPrefs::load(&path), mine);
 
         std::fs::write(&path, r#"{"effects":{"bass":900},"mix":{"mic":{"volume":50}}}"#).unwrap();

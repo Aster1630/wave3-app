@@ -24,6 +24,8 @@ const MIX_INPUT: &str = "wave3.mix.in";
 /// After the helper stops by itself, wait this long, and longer each time.
 const RETRY: Duration = Duration::from_secs(3);
 const TRIES: u32 = 4;
+/// After running this long, an exit counts as the first one again.
+const STEADY: Duration = Duration::from_secs(60);
 
 /// Noise removal is done by a plugin that some systems have installed.
 pub fn noise_plugin() -> Option<PathBuf> {
@@ -233,6 +235,7 @@ pub struct Helper {
     /// Streams we already sent to a slot, so it isn't tried twice.
     routed: BTreeMap<u32, usize>,
     mic: Option<String>,
+    started: Option<Instant>,
     failed: u32,
     retry_at: Option<Instant>,
 }
@@ -258,10 +261,13 @@ impl Helper {
         if let Some((_, child)) = &mut self.running
             && let Ok(Some(status)) = child.try_wait()
         {
-            self.forget_nodes();
             self.running = None;
-            self.failed += 1;
-            self.retry_at = Some(Instant::now() + RETRY * self.failed);
+            self.release(graph);
+            self.forget_nodes();
+            if self.started.is_some_and(|t| t.elapsed() > STEADY) {
+                self.failed = 0;
+            }
+            self.retry_later();
             return Err(format!("the sound helper stopped by itself ({status})"));
         }
         if self.running.as_ref().is_none_or(|(now, _)| *now != shape) {
@@ -269,8 +275,9 @@ impl Helper {
                 return Ok(());
             }
             self.stop(graph);
-            let child = start(&shape.config(prefs))?;
+            let child = start(&shape.config(prefs)).inspect_err(|_| self.retry_later())?;
             self.running = Some((shape, child));
+            self.started = Some(Instant::now());
         }
         self.set_effects(prefs, graph)?;
         if prefs.mix.on {
@@ -286,9 +293,25 @@ impl Helper {
         self.retry_at = None;
     }
 
+    fn retry_later(&mut self) {
+        self.failed += 1;
+        self.retry_at = Some(Instant::now() + RETRY * self.failed);
+    }
+
     /// Let go of the apps first, so they never play into a missing device.
     pub fn stop(&mut self, graph: &Graph) {
+        let released = self.release(graph);
         let Some((_, mut child)) = self.running.take() else { return };
+        if released {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        self.forget_nodes();
+    }
+
+    /// Send every app in a slot back to the default output. True if any was.
+    fn release(&self, graph: &Graph) -> bool {
         let ours = |target: &String| target.starts_with(OURS);
         let streams: Vec<_> = graph.targets.iter().filter(|(_, t)| ours(t)).collect();
         for (stream, _) in &streams {
@@ -296,12 +319,7 @@ impl Helper {
                 eprintln!("{why}");
             }
         }
-        if !streams.is_empty() {
-            std::thread::sleep(Duration::from_millis(200));
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-        self.forget_nodes();
+        !streams.is_empty()
     }
 
     fn forget_nodes(&mut self) {
