@@ -1,0 +1,19 @@
+[package]
+name = "wave3-tray"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Tray icon for the Wave:3"
+
+[dependencies]
+wave3-ipc.workspace = true
+wave3-proto.workspace = true
+zbus.workspace = true
+futures-lite = "2"
+# Not the default `tokio` feature: it would switch zbus to Tokio for every
+# program in the workspace, and wave3d relies on zbus's own runtime.
+ksni = { version = "0.4", default-features = false, features = ["zruntime", "blocking"] }
