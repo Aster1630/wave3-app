@@ -56,6 +56,9 @@ pub trait Device: Send {
     fn read_config(&mut self) -> Result<Config, DeviceError>;
     fn write_config(&mut self, config: &Config) -> Result<(), DeviceError>;
     fn version(&self) -> &Version;
+    /// Keep other programs from changing the mic until `let_go`.
+    fn hold(&mut self) -> Result<(), DeviceError>;
+    fn let_go(&mut self);
 }
 
 /// Finds and opens a mic. Called again after every unplug.
@@ -80,7 +83,20 @@ pub fn read_only_reason(version: &Version, config: &Config) -> Option<String> {
 
 /// Read the block, change the given fields, write it, read it back.
 /// Skips the write when nothing would change.
+///
+/// The mic is held throughout. Otherwise two programs could read the same
+/// block, and the second to write would undo what the first one changed.
 pub fn update(
+    device: &mut dyn Device,
+    changes: &[(Field, Value)],
+) -> Result<Config, DeviceError> {
+    device.hold()?;
+    let result = update_held(device, changes);
+    device.let_go();
+    result
+}
+
+fn update_held(
     device: &mut dyn Device,
     changes: &[(Field, Value)],
 ) -> Result<Config, DeviceError> {
@@ -119,6 +135,26 @@ mod tests {
         assert_eq!(mic.write_count(), 1);
         update(&mut *dev, &[(Field::Gain, Value::Number(12.0))]).unwrap();
         assert_eq!(mic.write_count(), 1, "no-op must not write");
+    }
+
+    #[test]
+    fn two_programs_never_undo_each_other() {
+        let mic = FakeMic::new();
+        let turn = |field, on, off| {
+            let mut dev = mic.connector().connect().unwrap();
+            move || {
+                for i in 0..200 {
+                    update(&mut *dev, &[(field, if i % 2 == 0 { on } else { off })]).unwrap();
+                    // Nobody else touches this field, so it must still be there.
+                    let kept = dev.read_config().unwrap().get(field);
+                    assert_eq!(kept, Some(if i % 2 == 0 { on } else { off }));
+                }
+            }
+        };
+        std::thread::scope(|s| {
+            s.spawn(turn(Field::Gain, Value::Number(12.0), Value::Number(30.0)));
+            s.spawn(turn(Field::Mute, Value::Bool(true), Value::Bool(false)));
+        });
     }
 
     #[test]

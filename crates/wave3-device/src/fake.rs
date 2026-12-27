@@ -14,6 +14,7 @@ struct State {
     denied: bool,
     ignore_writes: bool,
     writes: usize,
+    held: bool,
 }
 
 #[derive(Clone)]
@@ -34,6 +35,7 @@ impl FakeMic {
             denied: false,
             ignore_writes: false,
             writes: 0,
+            held: false,
         })))
     }
 
@@ -117,5 +119,16 @@ impl Device for FakeDevice {
 
     fn version(&self) -> &Version {
         &self.version
+    }
+
+    fn hold(&mut self) -> Result<(), DeviceError> {
+        while self.mic.with(|s| std::mem::replace(&mut s.held, true)) {
+            std::thread::yield_now();
+        }
+        Ok(())
+    }
+
+    fn let_go(&mut self) {
+        self.mic.with(|s| s.held = false);
     }
 }

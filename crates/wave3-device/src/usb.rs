@@ -50,6 +50,7 @@ impl Connector for UsbConnector {
         let mut mic = UsbMic {
             handle: device.open()?,
             version: Version { api: (0, 0), firmware: None },
+            held: false,
         };
         // Ask for the two version bytes first; the full length depends on them.
         mic.version = Version::from_bytes(&mic.read(MSG_VERSION, 2)?)?;
@@ -63,15 +64,13 @@ impl Connector for UsbConnector {
 struct UsbMic {
     handle: DeviceHandle<GlobalContext>,
     version: Version,
+    /// Interface 3 is claimed for several transfers in a row.
+    held: bool,
 }
 
 impl UsbMic {
-    /// Hold interface 3 only for one transfer, so the daemon and
-    /// `wave3ctl --direct` can both be used.
-    fn claimed<T>(
-        &self,
-        transfer: impl FnOnce(&DeviceHandle<GlobalContext>) -> rusb::Result<T>,
-    ) -> Result<T, DeviceError> {
+    /// Waits a moment if another program has interface 3. Only one can.
+    fn claim(&self) -> Result<(), DeviceError> {
         let mut attempts = 0;
         while let Err(e) = self.handle.claim_interface(INTERFACE) {
             attempts += 1;
@@ -80,10 +79,27 @@ impl UsbMic {
             }
             std::thread::sleep(Duration::from_millis(20));
         }
-        let result = transfer(&self.handle);
+        Ok(())
+    }
+
+    fn release(&self) {
         // Failing to release only matters if the mic is gone, and then the
         // next transfer reports it.
         let _ = self.handle.release_interface(INTERFACE);
+    }
+
+    /// Claims interface 3 just for this transfer, unless it is held already, so
+    /// the daemon and `wave3ctl --direct` can both be used.
+    fn claimed<T>(
+        &self,
+        transfer: impl FnOnce(&DeviceHandle<GlobalContext>) -> rusb::Result<T>,
+    ) -> Result<T, DeviceError> {
+        if self.held {
+            return Ok(transfer(&self.handle)?);
+        }
+        self.claim()?;
+        let result = transfer(&self.handle);
+        self.release();
         Ok(result?)
     }
 
@@ -114,5 +130,16 @@ impl Device for UsbMic {
 
     fn version(&self) -> &Version {
         &self.version
+    }
+
+    fn hold(&mut self) -> Result<(), DeviceError> {
+        self.claim()?;
+        self.held = true;
+        Ok(())
+    }
+
+    fn let_go(&mut self) {
+        self.held = false;
+        self.release();
     }
 }
