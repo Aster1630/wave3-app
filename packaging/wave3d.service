@@ -1,0 +1,15 @@
+[Unit]
+Description=Elgato Wave:3 settings service
+
+[Service]
+Type=dbus
+BusName=org.aetherassembly.Wave3
+ExecStart=%h/.local/bin/wave3d
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+# Local sockets and USB plug events only; the service can't reach a network.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=default.target

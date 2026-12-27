@@ -1,0 +1,27 @@
+# Maintainer: Aster1630 <support@aetherassembly.org>
+
+# Packages programs that are already built. Run packaging/build.sh arch, which
+# passes in APP_VERSION and APP_ROOT.
+pkgname=wave3-app
+pkgver=$APP_VERSION
+pkgrel=1
+pkgdesc="Settings for the Elgato Wave:3 microphone"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Aster1630/wave3-app"
+license=('MIT')
+depends=('glibc' 'hicolor-icon-theme' 'libgcc' 'libusb' 'libxkbcommon' 'wayland')
+optdepends=('libx11: run on X11'
+            'libxcursor: run on X11'
+            'libxi: run on X11'
+            'libxkbcommon-x11: run on X11'
+            'pipewire-audio: level meter, mixer and voice effects'
+            'wireplumber: level meter, mixer and voice effects'
+            'noise-suppression-for-voice: remove background noise'
+            'xdg-utils: open links')
+options=('!strip' '!debug')
+install=$pkgname.install
+
+package() {
+  cp -r "$APP_ROOT/." "$pkgdir/"
+  install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

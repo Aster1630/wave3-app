@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.aetherassembly.Wave3
+Exec=/usr/bin/wave3d
+SystemdService=wave3d.service

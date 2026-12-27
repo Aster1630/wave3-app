@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <title>Wave:3</title>
+  <!-- For 24 px and below, where the waves of the full icon would blur. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b77f7"/>
+      <stop offset="1" stop-color="#4350d6"/>
+    </linearGradient>
+  </defs>
+  <rect width="16" height="16" rx="3.5" fill="url(#tile)"/>
+  <rect x="6" y="2" width="4" height="7" rx="2" fill="#fff"/>
+  <path d="M4.5 7v.5a3.5 3.5 0 0 0 7 0V7" fill="none" stroke="#fff"/>
+  <path d="M7 11h2v2h2v1H5v-1h2z" fill="#fff"/>
+</svg>

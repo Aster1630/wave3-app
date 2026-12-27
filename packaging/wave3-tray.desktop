@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wave:3 tray icon
+Exec=@BIN@/wave3-tray
+Icon=org.aetherassembly.Wave3
+NoDisplay=true

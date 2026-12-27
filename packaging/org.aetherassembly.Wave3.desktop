@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Wave:3
+Comment=Settings for the Elgato Wave:3 microphone
+Exec=@BIN@/wave3-gui
+Icon=org.aetherassembly.Wave3
+Categories=AudioVideo;Audio;Mixer;
+Keywords=microphone;elgato;wave;gain;clipguard;
