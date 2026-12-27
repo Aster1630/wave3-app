@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.89"
+authors = ["Aster (AetherAssembly)"]
+license = "MIT"
+homepage = "https://aetherassembly.org"
+repository = "https://github.com/Aster1630/wave3-app"
+
+[workspace.dependencies]
+wave3-proto = { path = "crates/wave3-proto" }
+wave3-device = { path = "crates/wave3-device" }
+wave3-ipc = { path = "crates/wave3-ipc" }
+wave3-sound = { path = "crates/wave3-sound" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zbus = "6"
+
+[profile.release]
+strip = true
+lto = "thin"

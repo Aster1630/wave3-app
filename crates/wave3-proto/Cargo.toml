@@ -1,0 +1,10 @@
+[package]
+name = "wave3-proto"
+description = "Elgato Wave:3 control messages: decode, edit, validate. No I/O."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
