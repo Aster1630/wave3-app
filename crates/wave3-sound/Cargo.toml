@@ -1,0 +1,15 @@
+[package]
+name = "wave3-sound"
+description = "App volumes, voice effects and the stream mix, through PipeWire's own tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[dependencies]
+wave3-ipc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
