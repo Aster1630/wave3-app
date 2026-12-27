@@ -1,0 +1,20 @@
+[package]
+name = "wave3d"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Background service that owns the Wave:3 and restores its settings"
+
+[dependencies]
+wave3-proto.workspace = true
+wave3-device.workspace = true
+wave3-ipc.workspace = true
+wave3-sound.workspace = true
+serde_json.workspace = true
+zbus.workspace = true
+futures-lite = "2"
+async-signal = "0.2"
