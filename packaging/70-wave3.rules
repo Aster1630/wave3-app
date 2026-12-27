@@ -1,0 +1,2 @@
+# Let the logged-in user control an Elgato Wave:3 without root.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0fd9", ATTR{idProduct}=="0070", TAG+="uaccess"

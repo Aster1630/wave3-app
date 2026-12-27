@@ -1,0 +1,14 @@
+[package]
+name = "wave3-device"
+description = "Talks to a Wave:3 over USB, or to a simulated one"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[dependencies]
+wave3-proto.workspace = true
+rusb = "0.9"
