@@ -1,7 +1,7 @@
 //! Keeps one mic connected, its state current and its settings restored.
 //! No D-Bus and no clock in here, so all of it can be tested.
 
-use crate::store::Store;
+use crate::store::{Raw, Store};
 use std::time::{Duration, Instant};
 use wave3_device::{Connector, Device, DeviceError, read_only_reason, update};
 use wave3_ipc::{Snapshot, Status};
@@ -127,6 +127,20 @@ impl Engine {
         self.store.forget().map_err(|e| e.to_string())
     }
 
+    pub fn remembered(&self) -> Raw {
+        self.store.raw()
+    }
+
+    /// For restoring a backup. Without a mic, the settings wait for one.
+    pub fn set_remembered(&mut self, settings: Raw) -> Result<u32, String> {
+        self.restore_at.clear();
+        self.store.replace(settings).map_err(|e| e.to_string())?;
+        if self.device.is_some() {
+            self.restore()?;
+        }
+        Ok(self.store.len() as u32)
+    }
+
     fn connected(&mut self) -> Result<&mut dyn Device, DeviceError> {
         match &mut self.device {
             Some(d) => Ok(&mut **d),
@@ -145,7 +159,7 @@ impl Engine {
     /// Turn an error into text, dropping the connection if it is dead.
     fn report(&mut self, e: DeviceError) -> String {
         let text = e.to_string();
-        if matches!(e, DeviceError::Absent | DeviceError::Denied | DeviceError::Usb(_)) {
+        if matches!(e, DeviceError::Absent | DeviceError::Denied | DeviceError::Usb(_) | DeviceError::Service(_)) {
             self.lost(e);
         }
         text
@@ -307,6 +321,22 @@ mod tests {
         assert_eq!(rig.engine.snapshot().gain, 7.0);
         rig.engine.forget().unwrap();
         assert_eq!(rig.engine.snapshot().remembered, 0);
+    }
+
+    #[test]
+    fn a_backup_is_used_now_or_when_the_mic_comes_back() {
+        let raw = |gain: &str| Raw::from([("gain", gain), ("mute", "on"), ("low-cut", "?")].map(|(n, v)| (n.into(), v.into())));
+        let mut rig = Rig::new();
+        rig.engine.set("clipguard", "on").unwrap();
+        assert_eq!(rig.engine.set_remembered(raw("12")), Ok(1));
+        let s = rig.engine.snapshot();
+        assert_eq!((s.gain, s.mute, s.remembered), (12.0, false, 1), "it replaces what was there");
+        rig.mic.unplug();
+        rig.tick_after(200);
+        assert_eq!(rig.engine.set_remembered(raw("15")), Ok(1));
+        assert_eq!(rig.engine.remembered(), Raw::from([("gain".into(), "15".into())]));
+        rig.mic.plug_in();
+        assert_eq!(rig.tick_after(200).gain, 15.0);
     }
 
     #[test]

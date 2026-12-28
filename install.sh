@@ -12,11 +12,12 @@ autostart="$config/autostart/wave3-tray.desktop"
 programs="wave3d wave3ctl wave3-gui wave3-tray"
 small_sizes="16x16 22x22 24x24"
 icon=org.aetherassembly.Wave3.svg
+man="${XDG_DATA_HOME:-$HOME/.local/share}/man/man1/wave3ctl.1"
 
 if [ "${1:-}" = --uninstall ]; then
     systemctl --user disable --now wave3d.service || true
     for p in $programs; do rm -f "${bin:?}/${p:?}"; done
-    rm -f "${unit:?}" "${autostart:?}" "${apps:?}/org.aetherassembly.Wave3.desktop"
+    rm -f "${unit:?}" "${autostart:?}" "${apps:?}/org.aetherassembly.Wave3.desktop" "${man:?}"
     for s in scalable $small_sizes; do rm -f "${icons:?}/${s:?}/apps/${icon:?}"; done
     systemctl --user daemon-reload
     echo "Removed. Still in place, in case you want them:"
@@ -31,6 +32,7 @@ cargo build --release
 
 for p in $programs; do install -Dm755 "target/release/$p" "$bin/$p"; done
 install -Dm644 packaging/wave3d.service "$unit"
+install -Dm644 packaging/wave3ctl.1 "$man"
 install -Dm644 "packaging/$icon" "$icons/scalable/apps/$icon"
 for s in $small_sizes; do
     install -Dm644 packaging/org.aetherassembly.Wave3-small.svg "$icons/$s/apps/$icon"

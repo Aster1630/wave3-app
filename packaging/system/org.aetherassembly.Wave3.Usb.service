@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=org.aetherassembly.Wave3.Usb
+Exec=/bin/false
+User=root
+SystemdService=wave3-usbd.service

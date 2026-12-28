@@ -3044,7 +3044,9 @@ name = "wave3-device"
 version = "0.0.1"
 dependencies = [
  "rusb",
+ "serde",
  "wave3-proto",
+ "zbus 6.9.0",
 ]
 
 [[package]]
@@ -3086,6 +3088,8 @@ dependencies = [
  "serde",
  "serde_json",
  "wave3-ipc",
+ "wave3-proto",
+ "zbus 6.9.0",
 ]
 
 [[package]]
@@ -3094,6 +3098,17 @@ version = "0.0.1"
 dependencies = [
  "futures-lite",
  "ksni",
+ "wave3-ipc",
+ "wave3-proto",
+ "wave3-sound",
+ "zbus 6.9.0",
+]
+
+[[package]]
+name = "wave3-usbd"
+version = "0.0.1"
+dependencies = [
+ "wave3-device",
  "wave3-ipc",
  "wave3-proto",
  "zbus 6.9.0",
@@ -3109,6 +3124,7 @@ dependencies = [
  "wave3-device",
  "wave3-ipc",
  "wave3-proto",
+ "wave3-sound",
  "zbus 6.9.0",
 ]
 
@@ -3116,6 +3132,7 @@ dependencies = [
 name = "wave3d"
 version = "0.0.1"
 dependencies = [
+ "async-channel",
  "async-signal",
  "futures-lite",
  "serde_json",

@@ -22,12 +22,13 @@ use view::view;
 use wave3_device::{UDEV_RELOAD, UDEV_RULE, UDEV_RULE_PATH};
 use wave3_ipc::client::{Client, Event};
 use wave3_ipc::prefs::Prefs;
-use wave3_ipc::presets::{self, Presets};
-use wave3_ipc::{Snapshot, files, launch};
+use wave3_ipc::{Snapshot, files, launch, portal};
 use wave3_proto::Field;
 use wave3_sound::control::{Change, Controls};
 use wave3_sound::graph::{Graph, watch};
+use wave3_sound::backup;
 use wave3_sound::prefs::{AppLevels, Effects, SoundPrefs};
+use wave3_sound::presets::{self, Presets};
 use wave3_sound::{EFFECTS_MIC, MIC_SEND, hear, send};
 
 /// This many 50 ms readings of pure zeros mean the mic is stuck.
@@ -106,6 +107,8 @@ struct App {
     preset_name: String,
 
     sound: SoundPrefs,
+    /// What was in the file when we last read or wrote it.
+    sound_on_disk: SoundPrefs,
     sound_path: Option<PathBuf>,
     controls: Option<Controls>,
     /// What is playing. Only kept up to date on the pages that show it.
@@ -118,6 +121,10 @@ struct App {
     waits: u32,
     /// The sound helper has had long enough to start.
     overdue: bool,
+    /// Which keyboard shortcuts work, in words.
+    shortcuts: String,
+    /// How the last backup went, when it went well.
+    backup: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -158,6 +165,13 @@ enum Message {
     GrantAccess,
     StartService,
     CommandDone(Result<(), String>),
+    /// The tray, `wave3ctl` or someone else wrote one of our files.
+    FilesChanged,
+    ChangeShortcuts,
+    SaveBackup,
+    RestoreBackup,
+    /// `None` means the user changed their mind.
+    BackupDone(Result<Option<String>, String>),
     Open(&'static str),
 }
 
@@ -197,6 +211,7 @@ fn load() -> App {
         ..Default::default()
     };
     app.sound = app.sound_path.as_deref().map(SoundPrefs::load).unwrap_or_default();
+    app.sound_on_disk = app.sound.clone();
     if let Some(path) = presets::path() {
         match presets::load(&path) {
             Ok(presets) => (app.presets, app.presets_path) = (presets, Some(path)),
@@ -251,6 +266,7 @@ fn main() -> iced::Result {
 fn subscription(app: &App) -> Subscription<Message> {
     let mut all = vec![
         Subscription::run(service_events),
+        Subscription::run(file_changes),
         iced::system::theme_changes().map(Message::Desktop),
     ];
     if app.listening != Listening::No {
@@ -269,6 +285,29 @@ fn service_events() -> impl Stream<Item = Message> {
         let _ = events.unbounded_send(Message::Service(event));
     });
     let _ = sender.unbounded_send(Message::Connected(client));
+    receiver
+}
+
+/// Says when any of our settings files was written, by whomever.
+fn file_changes() -> impl Stream<Item = Message> {
+    let (sender, receiver) = mpsc::unbounded();
+    std::thread::spawn(move || {
+        let files = [Prefs::path(), SoundPrefs::path(), presets::path()];
+        let look = || {
+            files.each_ref().map(|path| std::fs::metadata(path.as_ref()?).ok()?.modified().ok())
+        };
+        let mut seen = look();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let now = look();
+            if now != seen {
+                seen = now;
+                if sender.unbounded_send(Message::FilesChanged).is_err() {
+                    return;
+                }
+            }
+        }
+    });
     receiver
 }
 
@@ -322,6 +361,7 @@ fn update(app: &mut App, message: Message) -> Task<Message> {
             app.listening = Listening::No;
             app.state = None;
         }
+        Message::Service(Event::Shortcuts(text)) => app.shortcuts = text,
         Message::Service(Event::Failed(why)) => app.notice = Some(why),
         Message::Slide(field, value) => {
             app.dragging = Some(field);
@@ -335,6 +375,7 @@ fn update(app: &mut App, message: Message) -> Task<Message> {
         Message::Dial(target) => app.send(|c| c.set(Field::Dial, target)),
         Message::Save => app.send(Client::save),
         Message::Forget => app.send(Client::forget),
+        Message::ChangeShortcuts => app.send(Client::change_shortcuts),
         Message::Test(on) => app.listen(if on { Listening::Test } else { Listening::No }),
         Message::AutoGain => app.listen(Listening::AutoGain(Vec::new())),
         Message::Meter(Reading::Peak(peak)) => app.hear(peak),
@@ -358,14 +399,16 @@ fn update(app: &mut App, message: Message) -> Task<Message> {
         Message::SavePreset => {
             let name = app.preset_name.trim().to_string();
             if let (Some(state), false) = (&app.state, name.is_empty()) {
-                app.presets.insert(name, presets::capture(state));
+                app.presets.insert(name, presets::capture(state, &app.sound.effects));
                 app.preset_name.clear();
                 app.save_presets();
             }
         }
         Message::UsePreset(name) => {
-            if let (Some(preset), Some(client)) = (app.presets.get(&name), &app.client) {
-                presets::apply(client, preset);
+            let Some(preset) = app.presets.get(&name).cloned() else { return Task::none() };
+            app.send(|c| presets::apply_to_mic(c, &preset));
+            if let Some(effects) = presets::effects(&preset) {
+                return app.use_effects(effects);
             }
         }
         Message::DeletePreset(name) => {
@@ -407,14 +450,7 @@ fn update(app: &mut App, message: Message) -> Task<Message> {
             app.sound.mix.apps.retain(|name, _| !closed.contains(name));
             app.save_sound();
         }
-        Message::Effects(effects) => {
-            let switched = app.sound.effects.on != effects.on;
-            app.sound.effects = effects;
-            app.save_sound();
-            if switched {
-                return app.wait();
-            }
-        }
+        Message::Effects(effects) => return app.use_effects(effects),
         Message::EffectsMoving(effects) => app.sound.effects = effects,
         Message::EffectsDone => app.save_sound(),
         Message::Overdue(wait) => app.overdue = wait == app.waits,
@@ -425,6 +461,30 @@ fn update(app: &mut App, message: Message) -> Task<Message> {
         Message::CommandDone(result) => {
             app.busy = false;
             app.notice = result.err();
+        }
+        Message::FilesChanged => return app.read_again(),
+        Message::SaveBackup => {
+            return app.back_up(|| {
+                let Some(path) = portal::pick_file("Save a backup", Some("wave3-backup.json"))? else {
+                    return Ok(None);
+                };
+                backup::save(&path).map(|()| Some(format!("Saved to {}.", path.display())))
+            });
+        }
+        Message::RestoreBackup => {
+            return app.back_up(|| {
+                let Some(path) = portal::pick_file("Restore a backup", None)? else { return Ok(None) };
+                let undo = backup::restore(&path)?;
+                Ok(Some(format!("Restored. What you had before is in {}.", undo.display())))
+            });
+        }
+        Message::BackupDone(result) => {
+            app.busy = false;
+            match result {
+                Ok(said) => app.backup = said,
+                Err(why) => app.notice = Some(why),
+            }
+            return app.read_again();
         }
         Message::Open(link) => app.notice = open(link).err(),
     }
@@ -479,6 +539,46 @@ impl App {
         let Some(path) = &self.sound_path else { return };
         self.notice =
             self.sound.save(path).err().map(|e| format!("Your choice couldn't be saved: {e}"));
+        self.sound_on_disk = SoundPrefs::load(path);
+    }
+
+    fn use_effects(&mut self, effects: Effects) -> Task<Message> {
+        let switched = self.sound.effects.on != effects.on;
+        self.sound.effects = effects;
+        self.save_sound();
+        if switched { self.wait() } else { Task::none() }
+    }
+
+    /// Take over what others wrote to our files. Our own changes are saved at
+    /// once, so all that can get lost here is a slider in the middle of a move.
+    fn read_again(&mut self) -> Task<Message> {
+        let old = self.prefs;
+        if let Some(prefs) = self.prefs_path.as_deref().and_then(read) {
+            self.prefs = prefs;
+        }
+        if self.prefs.tray && !old.tray {
+            show_tray();
+        }
+        if let Some(presets) = self.presets_path.as_deref().and_then(read) {
+            self.presets = presets;
+        }
+        let Some(sound) = self.sound_path.as_deref().and_then(read::<SoundPrefs>) else {
+            return Task::none();
+        };
+        let sound = sound.sane();
+        if sound == self.sound_on_disk {
+            return Task::none();
+        }
+        let ran = self.sound.wants_helper();
+        self.sound = sound.clone();
+        self.sound_on_disk = sound;
+        if self.sound.wants_helper() && !ran { self.wait() } else { Task::none() }
+    }
+
+    /// Run something that opens a file dialog.
+    fn back_up(&mut self, work: fn() -> Result<Option<String>, String>) -> Task<Message> {
+        (self.busy, self.notice, self.backup) = (true, None, None);
+        in_background(work, Message::BackupDone)
     }
 
     /// Apps with a stream mix volume that aren't playing right now.
@@ -592,13 +692,28 @@ impl App {
     fn run(&mut self, work: fn() -> Result<(), String>) -> Task<Message> {
         self.busy = true;
         self.notice = None;
-        let (sender, receiver) = iced::futures::channel::oneshot::channel();
-        std::thread::spawn(move || {
-            let _ = sender.send(work());
-        });
-        Task::perform(receiver, |done| {
-            Message::CommandDone(done.unwrap_or_else(|_| Err("The command crashed.".into())))
-        })
+        in_background(work, Message::CommandDone)
+    }
+}
+
+fn in_background<T: Send + 'static>(
+    work: fn() -> Result<T, String>,
+    done: fn(Result<T, String>) -> Message,
+) -> Task<Message> {
+    let (sender, receiver) = iced::futures::channel::oneshot::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    Task::perform(receiver, move |result| {
+        done(result.unwrap_or_else(|_| Err("The command crashed.".into())))
+    })
+}
+
+/// One of our files, if it can be used. Missing means the defaults.
+fn read<T: serde::de::DeserializeOwned + Default>(path: &std::path::Path) -> Option<T> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).ok(),
+        Err(e) => (e.kind() == std::io::ErrorKind::NotFound).then(T::default),
     }
 }
 

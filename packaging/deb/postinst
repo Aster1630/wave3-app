@@ -1,7 +1,8 @@
 #!/bin/sh
 set -e
-# Let the logged-in user control a mic that is already plugged in.
-if [ "$1" = configure ] && command -v udevadm >/dev/null; then
-    udevadm control --reload || true
-    udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=0fd9 || true
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || true
+    # Make D-Bus notice the new service, and let the next request start it.
+    systemctl reload dbus.service || true
+    systemctl stop wave3-usbd.service || true
 fi

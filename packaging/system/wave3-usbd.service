@@ -1,0 +1,36 @@
+[Unit]
+Description=Elgato Wave:3 USB access
+
+[Service]
+Type=dbus
+BusName=org.aetherassembly.Wave3.Usb
+ExecStart=/usr/lib/wave3-app/wave3-usbd
+
+# Root, but with none of root's powers, a read-only system, and no devices
+# except USB ones.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+DevicePolicy=closed
+DeviceAllow=char-usb_device rw
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0077
+# D-Bus and USB plug events. No network.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any

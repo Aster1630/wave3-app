@@ -1,5 +1,6 @@
 //! How the user likes the app itself, as opposed to the mic's settings.
-//! The window writes these; the tray and the service only read them.
+//! The window writes these and the tray only reads them. The service writes one
+//! thing: it switches `shortcuts` off when the user tells the desktop no.
 
 use crate::files;
 use serde::{Deserialize, Serialize};
@@ -67,6 +68,8 @@ pub struct Prefs {
     /// Put the remembered settings back when the mic appears or the computer
     /// wakes up.
     pub restore: bool,
+    /// Keyboard shortcuts for muting and for push-to-talk.
+    pub shortcuts: bool,
 }
 
 impl Default for Prefs {
@@ -78,6 +81,7 @@ impl Default for Prefs {
             tray: true,
             tray_click: TrayClick::default(),
             restore: true,
+            shortcuts: false,
         }
     }
 }

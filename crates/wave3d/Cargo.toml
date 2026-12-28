@@ -18,3 +18,4 @@ serde_json.workspace = true
 zbus.workspace = true
 futures-lite = "2"
 async-signal = "0.2"
+async-channel = "2"

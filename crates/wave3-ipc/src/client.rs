@@ -14,6 +14,8 @@ const BETWEEN_CHANGES: Duration = Duration::from_millis(80);
 #[derive(Debug, Clone)]
 pub enum Event {
     State(Snapshot),
+    /// Which keyboard shortcuts work, in words for the user.
+    Shortcuts(String),
     /// wave3d isn't running. A `State` follows when it starts.
     ServiceStopped,
     /// Something the user asked for didn't work.
@@ -25,6 +27,7 @@ enum Command {
     Set(Field, String),
     Save,
     Forget,
+    ChangeShortcuts,
 }
 
 /// Cheap to clone. The connection closes when the last clone is dropped.
@@ -52,6 +55,9 @@ impl Client {
     pub fn forget(&self) {
         self.send(Command::Forget);
     }
+    pub fn change_shortcuts(&self) {
+        self.send(Command::ChangeShortcuts);
+    }
 
     fn send(&self, command: Command) {
         // Fails only if the bus connection died, which was already reported.
@@ -61,6 +67,7 @@ impl Client {
 
 enum Input {
     Changed(Snapshot),
+    Shortcuts(String),
     Service { running: bool },
     Do(Command),
     Quit,
@@ -79,6 +86,12 @@ async fn run(commands: Receiver<Command>, on_event: &impl Fn(Event)) -> zbus::Re
         .receive_owner_changed()
         .await?
         .map(|owner| Input::Service { running: owner.is_some() });
+    let shortcuts = mic
+        .receive_shortcuts_changed()
+        .await
+        .then(|change| async move { change.get().await })
+        .filter_map(|text| text.ok().map(Input::Shortcuts));
+    let changes = stream::race(changes, shortcuts);
     let requests =
         commands.clone().map(Input::Do).chain(stream::once(Input::Quit));
     let mut inputs = Box::pin(stream::race(requests, stream::race(changes, owners)));
@@ -91,6 +104,7 @@ async fn run(commands: Receiver<Command>, on_event: &impl Fn(Event)) -> zbus::Re
     while let Some(input) = inputs.next().await {
         match input {
             Input::Changed(state) => on_event(Event::State(state)),
+            Input::Shortcuts(text) => on_event(Event::Shortcuts(text)),
             Input::Service { running: false } => on_event(Event::ServiceStopped),
             Input::Service { running: true } => {
                 if let Ok(state) = mic.get_state().await {
@@ -105,6 +119,7 @@ async fn run(commands: Receiver<Command>, on_event: &impl Fn(Event)) -> zbus::Re
                         }
                         Command::Save => mic.save().await.map(drop),
                         Command::Forget => mic.forget().await,
+                        Command::ChangeShortcuts => mic.change_shortcuts().await,
                     };
                     if let Err(e) = result {
                         on_event(Event::Failed(explain(&e)));

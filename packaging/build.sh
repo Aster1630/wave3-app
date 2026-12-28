@@ -31,7 +31,14 @@ for p in wave3d wave3ctl wave3-gui wave3-tray; do
     install -Dm755 "target/release/$p" "$root/usr/bin/$p"
 done
 put() { install -Dm644 "$1" "$root/$2"; }
-put packaging/70-wave3.rules usr/lib/udev/rules.d/70-wave3.rules
+# Only this program may touch the mic over USB, so packages need no udev rule.
+install -Dm755 target/release/wave3-usbd "$root/usr/lib/wave3-app/wave3-usbd"
+system=packaging/system
+put $system/wave3-usbd.service usr/lib/systemd/system/wave3-usbd.service
+put $system/org.aetherassembly.Wave3.Usb.service usr/share/dbus-1/system-services/org.aetherassembly.Wave3.Usb.service
+put $system/org.aetherassembly.Wave3.Usb.conf usr/share/dbus-1/system.d/org.aetherassembly.Wave3.Usb.conf
+put $system/org.aetherassembly.wave3.policy usr/share/polkit-1/actions/org.aetherassembly.wave3.policy
+put packaging/wave3ctl.1 usr/share/man/man1/wave3ctl.1
 put packaging/wave3d.service usr/lib/systemd/user/wave3d.service
 put packaging/org.aetherassembly.Wave3.service usr/share/dbus-1/services/org.aetherassembly.Wave3.service
 put packaging/org.aetherassembly.Wave3.desktop usr/share/applications/org.aetherassembly.Wave3.desktop
@@ -49,14 +56,15 @@ build_deb() {
     case $machine in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; *) arch=$machine ;; esac
     cp -a "$root" "$tree"
     install -Dm644 LICENSE "$tree/usr/share/doc/$name/copyright"
+    gzip -9n "$tree/usr/share/man/man1/wave3ctl.1"
     # The newest glibc any of the programs asks for.
-    glibc=$(objdump -T "$tree"/usr/bin/* | grep -oP 'GLIBC_\K[0-9.]+' | sort -Vu | tail -1)
+    glibc=$(objdump -T "$tree"/usr/bin/* "$tree"/usr/lib/wave3-app/* | grep -oP 'GLIBC_\K[0-9.]+' | sort -Vu | tail -1)
     mkdir "$tree/DEBIAN"
     sed -e "s|@VERSION@|$tilde|" -e "s|@ARCH@|$arch|" -e "s|@GLIBC@|$glibc|" \
         -e "s|@MAINTAINER@|$maintainer|" -e "s|@SIZE@|$(du -sk "$root" | cut -f1)|" \
         packaging/deb/control > "$tree/DEBIAN/control"
     echo /etc/xdg/autostart/wave3-tray.desktop > "$tree/DEBIAN/conffiles"
-    install -m755 packaging/deb/postinst packaging/deb/postrm "$tree/DEBIAN/"
+    install -m755 packaging/deb/postinst packaging/deb/prerm packaging/deb/postrm "$tree/DEBIAN/"
     (cd "$tree" && find usr etc -type f -exec md5sum {} + > DEBIAN/md5sums)
     dpkg-deb --root-owner-group -Zxz --build "$tree" "$out/${name}_${version}_$arch.deb"
 }

@@ -1,0 +1,150 @@
+.TH WAVE3CTL 1 "" "Wave:3 for Linux" "User Commands"
+.SH NAME
+wave3ctl \- control an Elgato Wave:3 microphone
+.SH SYNOPSIS
+.B wave3ctl
+.RB [ \-\-direct ]
+.I command
+.RI [ arguments ]
+.SH DESCRIPTION
+.B wave3ctl
+reads and changes the settings of an Elgato Wave:3.
+It does what the Wave:3 window does, for scripts, keyboard shortcuts and computers without a desktop.
+.PP
+Changes are remembered and put back when the mic is plugged in again, except
+.B mute
+and
+.BR dial .
+.SH COMMANDS
+.TP
+.BR status " [" \-\-json ]
+Show the mic and all its settings.
+.TP
+.BI get " setting"
+Print one setting.
+.TP
+.BI set " setting value"
+Change one setting.
+.TP
+.BI toggle " setting"
+Flip a setting that is on or off.
+.TP
+.B watch
+Print changes as they happen, including ones made on the mic.
+Stop it with Ctrl+C.
+.TP
+.B save
+Remember all settings as they are on the mic now.
+.TP
+.B restore
+Write the remembered settings to the mic now.
+.TP
+.B forget
+Forget all remembered settings.
+.TP
+.BR preset " [" \fIname ]
+Use a preset saved in the window, including its voice effects.
+Without a name, list them all.
+.TP
+.BI backup " file"
+Save presets, voice effects, volumes, app settings and remembered mic settings to a file.
+.TP
+.BI restore\-backup " file"
+Replace all of those with the ones in the file.
+What was there before is saved first, and the command prints where.
+.TP
+.B setup
+Show how to let your user control the mic.
+Only needed for a copy that wasn't installed from a package.
+.TP
+.BR help " [" \fItopic ]
+Explain everything, or one command or setting.
+.SH SETTINGS
+.TP
+.B gain
+How loud the mic picks you up: 0 to 40, in dB.
+.TP
+.B mute
+.BR on " or " off .
+.TP
+.B clipguard
+Keeps sudden loud sounds from distorting:
+.BR on " or " off .
+.TP
+.B low\-cut
+Removes deep rumble:
+.BR on " or " off .
+.TP
+.B headphone\-volume
+Volume of the headphones plugged into the mic: \-60 to 0, in dB.
+.TP
+.B headphone\-mute
+.BR on " or " off .
+.TP
+.B monitor\-mix
+What those headphones play: 0 is only the mic, 100 only the computer.
+.TP
+.B dial
+What the dial changes:
+.BR mic ", " headphone " or " mix .
+.TP
+.B led\-flip
+Turns the light ring around, for a mic mounted upside down:
+.BR on " or " off .
+.TP
+.B gain\-lock
+Stops apps from changing the gain:
+.BR on " or " off .
+.SH OPTIONS
+.TP
+.B \-\-direct
+Talk to the mic without the background service, such as when it isn't running.
+Works with
+.BR status ", " get ", " set " and " toggle .
+Changes made this way aren't remembered.
+.TP
+.BR \-h ", " \-\-help
+Show help.
+.TP
+.BR \-V ", " \-\-version
+Show the version.
+.SH EXIT STATUS
+0 if it worked, 1 if it didn't, and 2 if the command was typed wrong.
+.SH FILES
+.TP
+.I ~/.config/wave3/
+App settings, presets, volumes and voice effects.
+.TP
+.I ~/.local/state/wave3/state.json
+Remembered mic settings.
+.TP
+.I ~/.local/state/wave3/before\-restore.json
+What was there before the last
+.BR restore\-backup .
+.SH EXAMPLES
+.TP
+Mute, or unmute:
+.B wave3ctl toggle mute
+.TP
+Set the gain to 24 dB:
+.B wave3ctl set gain 24
+.TP
+Move everything to another computer:
+.B wave3ctl backup ~/wave3\-backup.json
+.SH NOTES
+The background service is
+.BR wave3d .
+It starts by itself.
+Its log is in
+.BR "journalctl \-\-user \-u wave3d" .
+.PP
+Made by Aster (AetherAssembly).
+Not affiliated with Elgato or Corsair.
+.SH BUGS
+Report them at
+.UR https://github.com/Aster1630/wave3\-app/issues
+.UE .
+.SH SEE ALSO
+.BR pactl (1),
+.BR wpctl (1),
+.BR journalctl (1)

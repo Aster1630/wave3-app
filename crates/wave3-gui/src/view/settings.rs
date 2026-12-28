@@ -29,10 +29,7 @@ pub fn page(app: &App, wide: bool) -> Element<'_, Message> {
     let remembered = app.state.as_ref().map_or(0, |s| s.remembered);
     let count = match remembered {
         0 => "Nothing is remembered yet. Changes you make in this app are added as you go.".into(),
-        n => format!(
-            "{n} settings are remembered. Changes you make in this app are added as you go. \
-             Changes made with the dial aren't, unless you save them."
-        ),
+        n => format!("{n} are remembered. Changes made with the dial aren't, unless you save them."),
     };
 
     let left = column![
@@ -44,8 +41,8 @@ pub fn page(app: &App, wide: bool) -> Element<'_, Message> {
                 Some(move |tray| prefer(Prefs { tray, ..prefs })),
             ),
             prefs.tray.then(|| labeled("Clicking it", choices(click, true))),
-            prefs.tray.then(|| hint("A middle click does the other one.")),
         ]),
+        shortcuts(app),
         lights,
     ]
     .spacing(16);
@@ -64,7 +61,15 @@ pub fn page(app: &App, wide: bool) -> Element<'_, Message> {
             ]
             .spacing(8),
         ]),
-        about(mic),
+        group("Backup", column![
+            hint("Everything you've set up here, in one file."),
+            row![
+                small_button("Save a backup", (!app.busy).then_some(Message::SaveBackup)),
+                small_button("Restore one", (!app.busy).then_some(Message::RestoreBackup)),
+            ]
+            .spacing(8),
+            app.backup.as_deref().map(hint),
+        ]),
     ]
     .spacing(16);
     let appearance = group("Appearance", column![
@@ -75,7 +80,27 @@ pub fn page(app: &App, wide: bool) -> Element<'_, Message> {
         ),
         color_cards(app, wide),
     ]);
-    column![appearance, columns(wide, left.into(), right.into())].spacing(16).into()
+    column![appearance, columns(wide, left.into(), right.into()), about(mic)].spacing(16).into()
+}
+
+fn shortcuts(app: &App) -> Element<'_, Message> {
+    let prefs = app.prefs;
+    let about = if !prefs.shortcuts {
+        "Mute or push-to-talk, from any app"
+    } else if app.service_stopped {
+        "The background service isn't running, so they're off right now."
+    } else {
+        &app.shortcuts
+    };
+    group("Keyboard shortcuts", column![
+        switch(
+            "Use keyboard shortcuts",
+            about,
+            prefs.shortcuts,
+            Some(move |shortcuts| Message::Prefer(Prefs { shortcuts, ..prefs })),
+        ),
+        prefs.shortcuts.then(|| small_button("Change keys", Some(Message::ChangeShortcuts))),
+    ])
 }
 
 fn color_cards(app: &App, wide: bool) -> Element<'_, Message> {
@@ -123,7 +148,7 @@ fn preview<'a>(shades: &'static Shades) -> Element<'a, Message> {
         bar(30.0, 3.0, text.scale_alpha(0.45)),
         row![bar(20.0, 5.0, primary), bar(10.0, 5.0, shades.palette.success)].spacing(4),
     ]
-    .spacing(5);
+    .spacing(4);
     let fill = |color: Color| {
         move |_: &iced::Theme| {
             container::Style::default().background(color).border(border::rounded(3))
@@ -131,31 +156,35 @@ fn preview<'a>(shades: &'static Shades) -> Element<'a, Message> {
     };
     container(row![
         container(side).padding(6).height(Fill).style(fill(shades.sidebar)),
-        container(container(card).padding(6).width(Fill).height(Fill).style(fill(shades.raised)))
-            .padding(6),
+        container(container(card).padding([4, 6]).width(Fill).height(Fill).style(fill(shades.raised)))
+            .padding(4),
     ])
     .padding(1)
     .width(Fill)
-    .height(52)
+    .height(38)
     .style(|_| style::preview(shades))
     .into()
 }
 
+const APP: &str = env!("CARGO_PKG_VERSION");
+
 fn about<'a>(mic: Option<&Snapshot>) -> Element<'a, Message> {
     let link = |label, address| {
-        button(text(label)).padding(0).style(style::link).on_press(Message::Open(address))
+        button(text(label).size(SMALL)).padding(0).style(style::link).on_press(Message::Open(address))
     };
-    group("About", column![
+    row![
         column![
-            text(concat!("Wave:3 for Linux ", env!("CARGO_PKG_VERSION"))),
             hint(concat!("Made by ", env!("CARGO_PKG_AUTHORS"), ". MIT License.")),
-            mic.map(|s| hint(format!("Mic firmware {}, control version {}", s.firmware, s.api))),
+            hint(match mic {
+                Some(s) => format!("Version {APP}. Mic firmware {}, control version {}.", s.firmware, s.api),
+                None => format!("Version {APP}."),
+            }),
         ]
-        .spacing(3),
-        row![
-            link("Website", env!("CARGO_PKG_HOMEPAGE")),
-            link("Source code", env!("CARGO_PKG_REPOSITORY")),
-        ]
-        .spacing(18),
-    ])
+        .width(Fill),
+        link("Website", env!("CARGO_PKG_HOMEPAGE")),
+        link("Source code", env!("CARGO_PKG_REPOSITORY")),
+    ]
+    .spacing(16)
+    .padding([0, 4])
+    .into()
 }

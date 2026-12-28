@@ -9,8 +9,10 @@ pkgdesc="Settings for the Elgato Wave:3 microphone"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Aster1630/wave3-app"
 license=('MIT')
-depends=('glibc' 'hicolor-icon-theme' 'libgcc' 'libusb' 'libxkbcommon' 'wayland')
-optdepends=('libx11: run on X11'
+depends=('dbus' 'glibc' 'hicolor-icon-theme' 'libgcc' 'libusb' 'libxkbcommon' 'polkit' 'systemd'
+         'wayland')
+optdepends=('xdg-desktop-portal: keyboard shortcuts and file dialogs'
+            'libx11: run on X11'
             'libxcursor: run on X11'
             'libxi: run on X11'
             'libxkbcommon-x11: run on X11'

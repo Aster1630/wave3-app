@@ -11,7 +11,7 @@ use wave3_proto::{Field, Value};
 const BETWEEN_WRITES: Duration = Duration::from_secs(2);
 
 /// Setting names and values, as they are in the file.
-type Raw = BTreeMap<String, String>;
+pub type Raw = BTreeMap<String, String>;
 
 #[derive(Default)]
 pub struct Store {
@@ -54,6 +54,17 @@ impl Store {
         self.settings.len()
     }
 
+    /// The settings by name, as they are in the file.
+    pub fn raw(&self) -> Raw {
+        self.settings.iter().map(|(f, v)| (f.name().to_string(), v.to_string())).collect()
+    }
+
+    /// Settings that make no sense are left out.
+    pub fn replace(&mut self, raw: Raw) -> io::Result<()> {
+        self.settings = parse(raw);
+        self.write()
+    }
+
     /// Fields that are never restored are skipped.
     pub fn remember(&mut self, values: &[(Field, Value)]) -> io::Result<()> {
         let before = self.settings.clone();
@@ -88,9 +99,7 @@ impl Store {
 
     fn write_file(&self) -> io::Result<()> {
         let Some(path) = &self.path else { return Ok(()) };
-        let raw: BTreeMap<_, _> =
-            self.settings.iter().map(|(f, v)| (f.name(), v.to_string())).collect();
-        files::write(path, &serde_json::to_string_pretty(&raw)?)
+        files::write(path, &serde_json::to_string_pretty(&self.raw())?)
     }
 }
 

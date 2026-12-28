@@ -5,10 +5,12 @@
 //! (see `helper`). When that process ends, for whatever reason, its virtual
 //! devices are gone and every app plays normally again.
 
+pub mod backup;
 pub mod control;
 pub mod graph;
 pub mod helper;
 pub mod prefs;
+pub mod presets;
 
 /// All our own devices and streams have names starting with this.
 pub const OURS: &str = "wave3.";

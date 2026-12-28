@@ -8,9 +8,10 @@ use std::sync::mpsc;
 use std::time::Duration;
 use wave3_ipc::client::{Client, Event};
 use wave3_ipc::prefs::{Prefs, TrayClick};
-use wave3_ipc::presets::{self, Presets};
 use wave3_ipc::{Installed, Snapshot, Status, TRAY_NAME, installed, launch};
 use wave3_proto::Field;
+use wave3_sound::prefs::SoundPrefs;
+use wave3_sound::presets::{self, Preset, Presets};
 
 struct Tray {
     client: Client,
@@ -55,6 +56,14 @@ impl Tray {
         match action {
             TrayClick::Open => open_window(),
             TrayClick::Mute => self.toggle_mute(),
+        }
+    }
+
+    fn use_preset(&self, preset: &Preset) {
+        presets::apply_to_mic(&self.client, preset);
+        let done = SoundPrefs::path().map(|path| presets::apply_effects(&path, preset));
+        if let Some(Err(why)) = done {
+            eprintln!("the voice effects weren't changed: {why}");
         }
     }
 
@@ -128,7 +137,7 @@ impl ksni::Tray for Tray {
                             // An underscore would mark a shortcut key.
                             label: name.replace('_', "__"),
                             activate: Box::new(move |tray: &mut Self, _| {
-                                presets::apply(&tray.client, &preset);
+                                tray.use_preset(&preset);
                             }),
                             ..Default::default()
                         }
@@ -222,6 +231,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 shown = Some(looks);
                 tray.update(|t| t.state = Some(state))
             }
+            Event::Shortcuts(_) => Some(()),
             Event::ServiceStopped => {
                 shown = None;
                 tray.update(|t| t.state = None)

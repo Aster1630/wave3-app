@@ -12,3 +12,5 @@ repository.workspace = true
 [dependencies]
 wave3-proto.workspace = true
 rusb = "0.9"
+serde.workspace = true
+zbus.workspace = true

@@ -1,0 +1,16 @@
+[package]
+name = "wave3-usbd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "System service that reads and changes the Wave:3's settings over USB"
+
+[dependencies]
+wave3-proto.workspace = true
+wave3-device.workspace = true
+wave3-ipc.workspace = true
+zbus.workspace = true

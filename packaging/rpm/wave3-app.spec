@@ -18,6 +18,9 @@ Packager:       Aster (AetherAssembly) <support@aetherassembly.org>
 Requires:       libwayland-client.so.0()(64bit)
 Requires:       libxkbcommon.so.0()(64bit)
 Requires:       hicolor-icon-theme
+Requires:       dbus
+Requires:       polkit
+Requires:       systemd
 Recommends:     libX11.so.6()(64bit)
 Recommends:     libX11-xcb.so.1()(64bit)
 Recommends:     libXcursor.so.1()(64bit)
@@ -25,6 +28,7 @@ Recommends:     libXi.so.6()(64bit)
 Recommends:     libxkbcommon-x11.so.0()(64bit)
 Recommends:     /usr/bin/pw-record
 Recommends:     /usr/bin/wpctl
+Recommends:     xdg-desktop-portal
 Recommends:     xdg-utils
 
 %description
@@ -37,22 +41,32 @@ cp -a %{app_root}/. %{buildroot}/
 install -Dm644 %{app_source}/LICENSE %{buildroot}/usr/share/licenses/%{name}/LICENSE
 
 %post
-# Let the logged-in user control a mic that is already plugged in.
-udevadm control --reload || :
-udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=0fd9 || :
+systemctl daemon-reload || :
+# Make D-Bus notice the new service, and let the next request start it.
+systemctl reload dbus.service || :
+systemctl stop wave3-usbd.service || :
+
+%preun
+if [ $1 = 0 ]; then systemctl stop wave3-usbd.service || :; fi
 
 %postun
-udevadm control --reload || :
+systemctl daemon-reload || :
 
 %files
 /usr/bin/wave3d
 /usr/bin/wave3ctl
 /usr/bin/wave3-gui
 /usr/bin/wave3-tray
-/usr/lib/udev/rules.d/70-wave3.rules
+%dir /usr/lib/wave3-app
+/usr/lib/wave3-app/wave3-usbd
+/usr/lib/systemd/system/wave3-usbd.service
+/usr/share/dbus-1/system-services/org.aetherassembly.Wave3.Usb.service
+/usr/share/dbus-1/system.d/org.aetherassembly.Wave3.Usb.conf
+/usr/share/polkit-1/actions/org.aetherassembly.wave3.policy
 /usr/lib/systemd/user/wave3d.service
 /usr/share/dbus-1/services/org.aetherassembly.Wave3.service
 /usr/share/applications/org.aetherassembly.Wave3.desktop
+/usr/share/man/man1/wave3ctl.1*
 /usr/share/icons/hicolor/*/apps/org.aetherassembly.Wave3.svg
 %config(noreplace) /etc/xdg/autostart/wave3-tray.desktop
 %license /usr/share/licenses/%{name}/LICENSE

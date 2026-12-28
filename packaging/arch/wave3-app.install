@@ -1,14 +1,19 @@
 post_install() {
-  # Let the logged-in user control a mic that is already plugged in.
-  udevadm control --reload || true
-  udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=0fd9 || true
+  systemctl daemon-reload || true
+  # Make D-Bus notice the new service. pacman does this too, but later.
+  systemctl reload dbus.service || true
 }
 
 post_upgrade() {
   post_install
+  # The next request starts the new version.
+  systemctl stop wave3-usbd.service || true
+}
+
+pre_remove() {
+  systemctl stop wave3-usbd.service || true
 }
 
 post_remove() {
-  # Forget the access rule, as on Debian and Fedora.
-  udevadm control --reload || true
+  systemctl daemon-reload || true
 }

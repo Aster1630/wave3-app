@@ -11,6 +11,7 @@ description = "Tray icon for the Wave:3"
 
 [dependencies]
 wave3-ipc.workspace = true
+wave3-sound.workspace = true
 wave3-proto.workspace = true
 zbus.workspace = true
 futures-lite = "2"

@@ -1,6 +1,8 @@
-//! Access to a Wave:3, real (`usb`) or simulated (`fake`).
+//! Access to a Wave:3: over USB (`usb`), through the system service (`system`),
+//! or simulated (`fake`).
 
 pub mod fake;
+pub mod system;
 pub mod usb;
 
 use std::fmt;
@@ -23,6 +25,8 @@ pub enum DeviceError {
     VerifyFailed { wanted: String, got: String },
     Proto(ProtoError),
     Usb(String),
+    /// The system service had something to say, such as "not you".
+    Service(String),
 }
 
 impl fmt::Display for DeviceError {
@@ -39,6 +43,7 @@ impl fmt::Display for DeviceError {
             }
             Self::Proto(e) => e.fmt(f),
             Self::Usb(e) => write!(f, "USB error: {e}"),
+            Self::Service(e) => f.write_str(e),
         }
     }
 }
@@ -59,6 +64,10 @@ pub trait Device: Send {
     /// Keep other programs from changing the mic until `let_go`.
     fn hold(&mut self) -> Result<(), DeviceError>;
     fn let_go(&mut self);
+    /// Have someone else make the whole change, if they hold the mic for us.
+    fn delegate(&mut self, _changes: &[(Field, Value)]) -> Option<Result<Config, DeviceError>> {
+        None
+    }
 }
 
 /// Finds and opens a mic. Called again after every unplug.
@@ -90,6 +99,9 @@ pub fn update(
     device: &mut dyn Device,
     changes: &[(Field, Value)],
 ) -> Result<Config, DeviceError> {
+    if let Some(result) = device.delegate(changes) {
+        return result;
+    }
     device.hold()?;
     let result = update_held(device, changes);
     device.let_go();

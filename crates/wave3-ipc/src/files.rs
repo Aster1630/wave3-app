@@ -15,8 +15,17 @@ pub fn folder(variable: &str, fallback: &str) -> Option<PathBuf> {
 /// Write a file only its owner can read. The new file is swapped in whole, so
 /// a crash can't leave half of one.
 pub fn write(path: &Path, text: &str) -> io::Result<()> {
-    let folder = path.parent().unwrap_or(Path::new("."));
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)?;
+    create_folder(path.parent().unwrap_or(Path::new(".")))?;
+    write_file(path, text)
+}
+
+/// Create a folder only its owner can open, if it isn't there.
+pub fn create_folder(folder: &Path) -> io::Result<()> {
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(folder)
+}
+
+/// Like `write`, for a folder that must exist already.
+pub fn write_file(path: &Path, text: &str) -> io::Result<()> {
     // A name of our own, in case another program is writing the same file.
     let temp = path.with_extension(format!("{}.new", std::process::id()));
     let written = write_new(&temp, text).and_then(|()| std::fs::rename(&temp, path));

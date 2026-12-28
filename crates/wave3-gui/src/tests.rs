@@ -24,8 +24,8 @@ fn ready() -> Snapshot {
 
 fn on(page: Page, state: Snapshot) -> App {
     let presets = Presets::from([
-        ("Calls".into(), presets::capture(&ready())),
-        ("Streaming".into(), presets::capture(&Snapshot { gain: 30.0, ..ready() })),
+        ("Calls".into(), presets::capture(&ready(), &Effects::default())),
+        ("Streaming".into(), presets::capture(&Snapshot { gain: 30.0, ..ready() }, &Effects::default())),
     ]);
     App { page, state: Some(state), presets, noise_plugin: true, ..Default::default() }
 }
@@ -118,6 +118,8 @@ fn buttons_and_switches_ask_for_the_right_change() {
     }
     assert!(matches!(click(&mic, "Mix")[..], [Message::Dial("mix")]));
     assert!(matches!(click(&settings, "Forget")[..], [Message::Forget]));
+    assert!(matches!(click(&settings, "Save a backup")[..], [Message::SaveBackup]));
+    assert!(matches!(click(&settings, "Restore one")[..], [Message::RestoreBackup]));
 }
 
 /// The switch sits inside a clickable row. One click must not count twice.
@@ -148,7 +150,7 @@ fn every_page_fits_the_window_and_opens_from_every_other() {
         }
         let app = if page == Page::Mixer { mixer(true) } else { on(page, ready()) };
         let end = show(&app, WINDOW).find(last).unwrap().bounds();
-        assert!(end.y + end.height < WINDOW.height, "{label} needs scrolling: {end:?}");
+        assert!(end.y + end.height + 12.0 < WINDOW.height, "{label} needs scrolling: {end:?}");
     }
 }
 
@@ -166,6 +168,7 @@ fn preferences_change_one_thing_and_are_kept() {
         ("Mute mic", Prefs { tray_click: TrayClick::Mute, ..was }),
         ("Put them back automatically", Prefs { restore: false, ..was }),
         ("Show the tray icon", Prefs { tray: false, ..was }),
+        ("Use keyboard shortcuts", Prefs { shortcuts: true, ..was }),
     ] {
         app.prefs = was;
         press(&mut app, label);
@@ -390,6 +393,10 @@ fn states(look: Look) -> Vec<(&'static str, Area, App)> {
     let quiet = AppLevels { hear: Level { volume: 0.2, mute: false }, ..Default::default() };
     closed.sound.mix.apps.insert("Old game".into(), quiet);
     let narrow = Area::new(640.0, 900.0);
+    let mut shortcuts = on(Page::Settings, ready());
+    shortcuts.prefs.shortcuts = true;
+    shortcuts.shortcuts = "Mute or unmute: Ctrl+Alt+M. Talk while held: no key yet.".into();
+    shortcuts.backup = Some("Saved to /home/alex/Documents/wave3-backup.json.".into());
     let colored = |page, colors| {
         let mut app = on(page, Snapshot { mute: page == Page::Effects, ..ready() });
         app.prefs.colors = colors;
@@ -406,6 +413,7 @@ fn states(look: Look) -> Vec<(&'static str, Area, App)> {
         ("mixer-stream", WINDOW, mixer(true)),
         ("effects", WINDOW, effects),
         ("settings", WINDOW, on(Page::Settings, ready())),
+        ("shortcuts", WINDOW, shortcuts),
         ("nord", WINDOW, colored(Page::Mic, Colors::Nord)),
         ("dracula", WINDOW, colored(Page::Settings, Colors::Dracula)),
         ("catppuccin", WINDOW, colored(Page::Mic, Colors::Catppuccin)),
@@ -491,4 +499,27 @@ fn sound_controls_work_on_a_test_system() {
     std::thread::sleep(std::time::Duration::from_millis(300));
     let left = Command::new("pgrep").args(["-x", "pw-dump|pw-record|pw-play"]).output().unwrap();
     println!("sound tools still open: {}", String::from_utf8_lossy(&left.stdout).lines().count());
+}
+
+#[test]
+fn what_others_write_to_our_files_shows_up_and_isnt_overwritten() {
+    let folder = folder("others");
+    let (sound, prefs) = (folder.join("sound.json"), folder.join("settings.json"));
+    let mut app = on(Page::Effects, ready());
+    (app.sound_path, app.prefs_path) = (Some(sound.clone()), Some(prefs.clone()));
+    SoundPrefs::change(&sound, |s| s.effects.bass = 4.0).unwrap();
+    Prefs { size: Size::Large, ..Prefs::default() }.save(&prefs).unwrap();
+    let _ = update(&mut app, Message::FilesChanged);
+    assert_eq!((app.sound.effects.bass, app.prefs.size), (4.0, Size::Large));
+
+    // A slider in the middle of a move isn't saved yet, and stays put.
+    let moving = Effects { bass: 5.0, ..app.sound.effects };
+    let _ = update(&mut app, Message::EffectsMoving(moving));
+    let _ = update(&mut app, Message::FilesChanged);
+    assert_eq!(app.sound.effects.bass, 5.0);
+    // Half a file, or damage, changes nothing.
+    std::fs::write(&prefs, "{").unwrap();
+    let _ = update(&mut app, Message::FilesChanged);
+    assert_eq!(app.prefs.size, Size::Large);
+    std::fs::remove_dir_all(folder).unwrap();
 }

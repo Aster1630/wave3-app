@@ -11,5 +11,7 @@ repository.workspace = true
 
 [dependencies]
 wave3-ipc.workspace = true
+wave3-proto.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+zbus.workspace = true

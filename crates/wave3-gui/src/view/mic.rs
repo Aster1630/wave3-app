@@ -3,7 +3,7 @@ use iced::widget::column;
 use crate::draw::{self, TOO_LOUD};
 use crate::{Listening, SILENT_READINGS, autogain, echo};
 use iced::widget::text_input;
-use wave3_ipc::presets;
+use wave3_sound::presets;
 
 pub fn page(app: &App, wide: bool) -> Element<'_, Message> {
     match &app.state {
@@ -184,7 +184,7 @@ fn level<'a>(app: &'a App, s: &Snapshot, can_write: bool) -> Element<'a, Message
 fn saved<'a>(app: &'a App, s: &'a Snapshot, can_write: bool) -> Element<'a, Message> {
     let mut list = column![].spacing(4);
     for (name, preset) in &app.presets {
-        let active = presets::matches(s, preset);
+        let active = presets::matches(s, &app.sound.effects, preset);
         list = list.push(
             row![
                 button(text(name)).padding([4, 10]).width(Fill).style(style::choice(active)).on_press_maybe(

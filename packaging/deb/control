@@ -6,8 +6,8 @@ Installed-Size: @SIZE@
 Section: sound
 Priority: optional
 Homepage: https://github.com/Aster1630/wave3-app
-Depends: libc6 (>= @GLIBC@), libgcc-s1, libusb-1.0-0, libwayland-client0, libxkbcommon0, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxkbcommon-x11-0
-Recommends: pipewire, pipewire-bin, wireplumber, util-linux, xdg-utils
+Depends: default-dbus-system-bus | dbus-system-bus, polkitd | policykit-1, libc6 (>= @GLIBC@), libgcc-s1, libusb-1.0-0, libwayland-client0, libxkbcommon0, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libxkbcommon-x11-0
+Recommends: xdg-desktop-portal, pipewire, pipewire-bin, wireplumber, util-linux, xdg-utils
 Description: Settings for the Elgato Wave:3 microphone
  Change gain, Clipguard, low cut, headphone volume and monitor mix from a
  window, the tray or the command line. Settings come back after unplugging the

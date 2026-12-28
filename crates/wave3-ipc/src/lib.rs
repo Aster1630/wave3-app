@@ -2,10 +2,11 @@
 
 pub mod client;
 pub mod files;
+pub mod portal;
 pub mod prefs;
-pub mod presets;
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use wave3_proto::{Config, Field, Value, Version};
 use zbus::zvariant::Type;
 
@@ -113,6 +114,16 @@ pub trait Wave3 {
     fn restore(&self) -> zbus::Result<()>;
     /// Forget all remembered settings.
     fn forget(&self) -> zbus::Result<()>;
+    /// The remembered settings by name, for a backup.
+    fn remembered(&self) -> zbus::Result<BTreeMap<String, String>>;
+    /// Replace the remembered settings, and write them to the mic if it is
+    /// there. Returns how many are remembered now.
+    fn set_remembered(&self, settings: BTreeMap<String, String>) -> zbus::Result<u32>;
+    /// Which keys do what, in words for the user. Empty when switched off.
+    #[zbus(property)]
+    fn shortcuts(&self) -> zbus::Result<String>;
+    /// Open the desktop's window for choosing other keys.
+    fn change_shortcuts(&self) -> zbus::Result<()>;
     #[zbus(signal)]
     fn state_changed(&self, state: Snapshot) -> zbus::Result<()>;
 }

@@ -33,6 +33,17 @@ pub struct Effects {
     pub compressor: f64,
 }
 
+impl Effects {
+    /// A hand-edited file mustn't be able to blast anyone's ears.
+    pub fn sane(mut self) -> Self {
+        for gain in [&mut self.bass, &mut self.mid, &mut self.treble] {
+            *gain = gain.clamp(-12.0, 12.0);
+        }
+        self.compressor = self.compressor.clamp(0.0, 100.0);
+        self
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Level {
@@ -102,13 +113,22 @@ impl SoundPrefs {
         self.effects.on || self.mix.on
     }
 
-    /// A hand-edited file mustn't be able to blast anyone's ears.
-    fn sane(mut self) -> Self {
-        let e = &mut self.effects;
-        for gain in [&mut e.bass, &mut e.mid, &mut e.treble] {
-            *gain = gain.clamp(-12.0, 12.0);
+    /// Change something in the file and leave the rest as it is.
+    pub fn change(path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), String> {
+        if let Some(moved) = files::rescue::<Self>(path)? {
+            eprintln!("{moved}");
         }
-        e.compressor = e.compressor.clamp(0.0, 100.0);
+        let before = Self::load(path);
+        let mut after = before.clone();
+        change(&mut after);
+        if after == before {
+            return Ok(());
+        }
+        after.save(path).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    pub fn sane(mut self) -> Self {
+        self.effects = self.effects.sane();
         let levels = self.mix.apps.values_mut().flat_map(|a| [&mut a.hear, &mut a.stream]);
         for level in levels.chain([&mut self.mix.mic]) {
             level.volume = level.volume.clamp(0.0, 1.0);

@@ -13,6 +13,7 @@ description = "Control an Elgato Wave:3 from the terminal"
 wave3-proto.workspace = true
 wave3-device.workspace = true
 wave3-ipc.workspace = true
+wave3-sound.workspace = true
 serde_json.workspace = true
 zbus.workspace = true
 clap = { version = "4", features = ["derive"] }
