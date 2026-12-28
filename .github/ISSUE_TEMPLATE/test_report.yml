@@ -1,0 +1,66 @@
+name: Test report
+description: Tell us how it works on your computer, even if everything is fine
+title: "[Test] "
+labels: ["test report"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying it! The app has been tested on few computers so far, so "all of it works" helps as much as a problem.
+        This takes about five minutes. Issues are public, so please remove anything private before you post it.
+
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `wave3ctl status`
+      description: Shows the mic's firmware and settings. It doesn't include your name or serial number.
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: Distribution, version and desktop
+      placeholder: "Fedora 44, GNOME 51, Wayland"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Arch package
+        - Debian package (.deb)
+        - Fedora package (.rpm)
+        - install.sh
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What worked?
+      description: Leave out what you didn't try.
+      options:
+        - label: Installing it and opening the window
+        - label: Changing the gain, and seeing the mic follow
+        - label: Muting in the window, and by touching the mic
+        - label: Settings came back after unplugging the mic
+        - label: Settings came back after sleep or a restart
+        - label: Tray icon
+        - label: App volumes on the Mixer page
+        - label: Stream mix
+        - label: Voice effects
+        - label: Keyboard shortcuts, including talking while a key is held
+        - label: Saving and restoring a backup
+        - label: A long call or recording without sound problems
+
+  - type: textarea
+    id: problems
+    attributes:
+      label: What didn't work, or felt odd?
+      description: For bigger problems, please open a bug report as well.
