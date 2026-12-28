@@ -29,11 +29,17 @@ All of it is in plain files that only your user account can read:
 - **Microphone settings** to put back later, in `~/.local/state/wave3/`
 - **App settings and presets**, including the names you give your presets, in `~/.config/wave3/`
 - **Stream mix volumes**, in `~/.config/wave3/sound.json`. This includes the names of apps whose volume you changed while the stream mix was on. **Forget closed apps** on the Mixer page removes the ones that aren't playing.
+- **What you had before restoring a backup**, in `~/.local/state/wave3/before-restore.json`. It holds the same things as the files above.
+- **Backups you save yourself**, wherever you put them. They hold the same things too.
 - **A temporary settings file for the sound helper**, which includes your microphone's device name. It is removed when you log out.
 
 If one of these files can't be read, the app keeps the old one next to it with a name ending in `.damaged`.
 
 The background service also writes errors to your system's own log. They can include the microphone's settings and the location of the files above, but no sound.
+
+## Your Keyboard
+
+If you turn on keyboard shortcuts, your desktop watches for the keys you chose and tells the app when one of them is pressed or released. The app never sees anything else you type.
 
 ## What Is Sent Over the Internet
 
@@ -43,7 +49,7 @@ If you contact us by email or open an issue on GitHub, we receive what you choos
 
 ## Deleting Your Data
 
-To delete everything the app has stored, uninstall it and then delete `~/.local/state/wave3/` and `~/.config/wave3/`. Uninstalling alone leaves those folders in place.
+To delete everything the app has stored, uninstall it and then delete `~/.local/state/wave3/`, `~/.config/wave3/` and any backups you saved. Uninstalling alone leaves those folders in place.
 
 ## Checking This Yourself
 

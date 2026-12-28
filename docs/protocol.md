@@ -54,5 +54,6 @@ confirmed by trying them with this app on a real mic. So:
   controls in between.
 - `snd-usb-audio` is never detached.
 
-These rules only bind this app. The access rule lets every program you run talk to the mic, because a
-udev rule can't allow some requests and not others.
+These rules only bind this app. With a package, no other program gets near the mic's USB side. The
+access rule that `install.sh` uses lets every program you run talk to it, because a udev rule can't allow
+some requests and not others.

@@ -9,7 +9,8 @@
 - [Settings](#settings)
 - [The tray icon](#the-tray-icon)
 - [The command line](#the-command-line)
-- [Mute with a keyboard shortcut](#mute-with-a-keyboard-shortcut)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Back up and restore](#back-up-and-restore)
 - [What is remembered](#what-is-remembered)
 - [Update or uninstall](#update-or-uninstall)
 
@@ -29,6 +30,7 @@ You need:
 - libusb
 - PipeWire and WirePlumber, for the level meter, the mixer and voice effects
 - polkit (`pkexec`), for the **Allow access** button
+- xdg-desktop-portal, for keyboard shortcuts and the backup window. Most desktops already have it
 
 | System | Packages |
 | --- | --- |
@@ -53,6 +55,7 @@ It installs for your user only and doesn't ask for a password:
 | App menu entry | `~/.local/share/applications/` |
 | Icons | `~/.local/share/icons/hicolor/` |
 | Background service | `~/.config/systemd/user/wave3d.service` |
+| Man page | `~/.local/share/man/man1/wave3ctl.1` |
 | Tray icon at login | `~/.config/autostart/wave3-tray.desktop` |
 
 The background service starts right away. The tray icon appears when you open the window, and at
@@ -60,8 +63,9 @@ every login after that.
 
 ### Install as a package instead
 
-A package also includes the access rule, so you can skip **Allow access**. This builds one for the
-system you're on, in `target/packages/`:
+A package is the safer choice. It adds a small system service that is the only program allowed near the
+mic's USB side, so there is no **Allow access** step, and other programs can't send the mic anything
+odd. This builds one for the system you're on, in `target/packages/`:
 
 ```bash
 packaging/build.sh
@@ -79,7 +83,18 @@ real mic yet.
 Use either a package or `./install.sh`, not both. If you used `./install.sh` before, run
 `./install.sh --uninstall` first, because its copy would be used instead of the package's.
 
+If you ever clicked **Allow access**, also remove the rule it added. The package doesn't need it, and
+it lets every program you run talk to the mic:
+
+```bash
+sudo rm /etc/udev/rules.d/70-wave3.rules
+```
+
+Then unplug the mic and plug it back in.
+
 ## Allow access
+
+Only for a copy from `./install.sh`. Packages take care of this.
 
 <img src="images/allow-access.png" alt="The message Your mic needs permission, with an Allow access button" width="720">
 
@@ -136,10 +151,10 @@ stops the meter too.
 
 ### Presets
 
-A preset keeps all mic settings except mute and the dial. Set the mic up, type a name and click
-**Save current**. Click a preset to use it. Saving under the same name replaces it.
+A preset keeps your voice effects and all mic settings except mute and the dial. Set everything up, type
+a name and click **Save current**. Click a preset to use it. Saving under the same name replaces it.
 
-Presets are also in the tray menu, and `wave3ctl preset Calls` uses one from a shortcut.
+Presets are also in the tray menu, and `wave3ctl preset Calls` uses one from a terminal.
 
 ## Mixer
 
@@ -176,17 +191,43 @@ other app. The normal mic stays as it is, so an app that uses that one hears no 
 
 | Setting | What it does |
 | --- | --- |
-| **Remove background noise** | Removes fans, keyboards and other noise. Needs the RNNoise plugin, which is `noise-suppression-for-voice` on Arch |
+| **Remove background noise** | Removes fans, keyboards and other noise. Needs the [RNNoise plugin](#install-the-noise-removal-plugin) |
 | **Low cut** | Removes low rumble below 80 or 120 Hz. This is separate from the mic's own low cut, so you only need one |
 | **Bass, Mid, Treble** | Makes each part of your voice up to 12 dB louder or quieter |
 | **Compressor** | Brings quiet and loud parts closer together |
+
+### Install the noise removal plugin
+
+**Remove background noise** uses a free plugin that isn't part of the app. The switch is gray until the
+plugin is installed. Reopen the window afterwards.
+
+| System | How to get it |
+| --- | --- |
+| Arch, CachyOS | `sudo pacman -S noise-suppression-for-voice` |
+| openSUSE Tumbleweed | `sudo zypper install noise-suppression-for-voice` |
+| Fedora | Not in Fedora itself. The community repository [ycollet/audinux](https://copr.fedorainfracloud.org/coprs/ycollet/audinux/) has it as `ladspa-noise-suppression-for-voice` |
+| Debian, Ubuntu | No package. Add it by hand, as below |
+
+By hand, on any system:
+
+1. Download `linux-rnnoise.zip` from the plugin's
+   [releases page](https://github.com/werman/noise-suppression-for-voice/releases) and unpack it.
+2. Find `librnnoise_ladspa.so` in it. In that folder, run:
+
+   ```bash
+   sudo install -Dm644 librnnoise_ladspa.so /usr/local/lib/ladspa/librnnoise_ladspa.so
+   ```
+
+This has only been tried on CachyOS. Neither the community repository nor the plugin is run by us.
+
+### Where these choices are kept
 
 Choices for the mixer and effects are kept in `~/.config/wave3/sound.json`, and presets in
 `~/.config/wave3/presets.json`.
 
 ## Settings
 
-<img src="images/settings.png" alt="The Settings page: theme, size, tray icon and remembered mic settings" width="720">
+<img src="images/settings.png" alt="The Settings page: theme, tray icon, shortcuts, remembered settings and backup" width="720">
 
 Changes apply right away.
 
@@ -197,8 +238,10 @@ Changes apply right away.
 | **Size** | Makes everything in the window larger |
 | **Show the tray icon** | Turns the tray icon on or off, also at login |
 | **Clicking it** | Whether a click on the tray icon opens the window or mutes the mic |
+| **Use keyboard shortcuts** | Turns on [shortcuts that work in every app](#keyboard-shortcuts) |
 | **Flip lights** | Turns the light ring around, for a mic mounted upside down |
 | **Put them back automatically** | Whether [remembered settings](#what-is-remembered) go back to the mic after unplugging, restarting or sleep |
+| **Save a backup**, **Restore one** | Puts everything in one file, or [back again](#back-up-and-restore) |
 
 *Flip lights* only shows while a mic is connected.
 
@@ -232,8 +275,13 @@ wave3ctl status
 | `wave3ctl save` | Remembers all current settings |
 | `wave3ctl restore` | Writes the remembered settings to the mic now |
 | `wave3ctl forget` | Forgets all remembered settings |
-| `wave3ctl preset Calls` | Uses a preset. Without a name, lists them all |
+| `wave3ctl preset Calls` | Uses a preset, with its voice effects. Without a name, lists them all |
+| `wave3ctl backup FILE` | Saves [everything](#back-up-and-restore) to a file |
+| `wave3ctl restore-backup FILE` | Replaces everything with what is in the file |
 | `wave3ctl setup` | Shows how to allow access by hand |
+| `wave3ctl help` | Explains everything, or one command or setting, such as `wave3ctl help gain` |
+
+`man wave3ctl` has all of this too.
 
 Settings you can use with `get` and `set`:
 
@@ -259,15 +307,58 @@ aren't remembered.
 
 A command that fails prints the reason and exits with code 1 (2 if the command itself was mistyped).
 
-## Mute with a keyboard shortcut
+## Keyboard shortcuts
 
-Make a shortcut in your desktop's settings that runs this, with your own user name:
+Turn on **Use keyboard shortcuts** in **Settings**. Your desktop then asks which keys to use:
+
+| Shortcut | What it does |
+| --- | --- |
+| **Mute or unmute the mic** | Suggests Ctrl+Alt+M |
+| **Talk while held** | Push-to-talk: opens the mic while you hold the key and mutes it when you let go. You pick the key |
+
+They work in every app, also while the window is closed. For push-to-talk, mute the mic first.
+
+**Settings** shows which keys are in use, and **Change keys** opens your desktop's window for them. If
+you say no when your desktop asks, the switch goes off again. If your desktop stops watching the keys
+while you talk, the mic is muted.
+
+This needs a desktop with the "global shortcuts" portal, such as KDE Plasma or a recent GNOME. The app
+never sees any other keys you press.
+
+### Without the portal
+
+On other desktops, make a shortcut in the desktop's own settings that runs this, with your own user
+name. A package puts the program in `/usr/bin/` instead:
 
 ```text
 /home/YOU/.local/bin/wave3ctl toggle mute
 ```
 
-In KDE Plasma: **System Settings → Keyboard → Shortcuts → Add New → Command or Script**.
+A preset works the same way, with `wave3ctl preset Calls`. Push-to-talk isn't possible like this.
+
+## Back up and restore
+
+**Settings → Save a backup** puts everything you set up in one file:
+
+- presets, with their voice effects
+- voice effects, app volumes and the stream mix
+- everything on the **Settings** page
+- the remembered mic settings
+
+**Restore one** replaces all of that with what is in the file. What you had before is saved first, in
+`~/.local/state/wave3/before-restore.json`. To undo a restore, restore that file.
+
+The file is plain text and contains the names of your presets and of apps whose volume you changed.
+
+From a terminal:
+
+```bash
+wave3ctl backup ~/wave3-backup.json
+```
+
+```bash
+wave3ctl restore-backup ~/wave3-backup.json
+```
 
 ## What is remembered
 
@@ -308,7 +399,7 @@ presets and app settings:
 rm -r ~/.local/state/wave3 ~/.config/wave3
 ```
 
-To take away the access rule, run this and then unplug the mic:
+If you used **Allow access**, take away its rule with this and then unplug the mic:
 
 ```bash
 sudo rm /etc/udev/rules.d/70-wave3.rules

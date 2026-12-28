@@ -31,7 +31,7 @@ Click one to open it.
 <details>
 <summary>Settings</summary>
 <br>
-<img src="docs/images/settings.png" alt="The Settings page: theme, size, tray icon and remembered mic settings" width="720">
+<img src="docs/images/settings.png" alt="The Settings page: theme, tray icon, shortcuts, remembered settings and backup" width="720">
 </details>
 
 > **Status:** everything works with one real Wave:3 so far, with firmware 1.2.4 (control version 5.4), on CachyOS. The Debian and Fedora packages haven't been tried on those systems yet.
@@ -40,10 +40,12 @@ Click one to open it.
 
 - **Microphone:** gain, mute, Clipguard, low cut, gain lock, headphone volume, monitor mix and the light ring
 - **Level meter and auto gain:** see how loud you are, or talk for 6 seconds and let the app set the gain
-- **Presets:** switch between setups from the window, the tray or a keyboard shortcut
+- **Presets:** switch between setups, voice effects included, from the window, the tray or a terminal
+- **Keyboard shortcuts:** mute, or talk only while a key is held, from any app
 - **App volumes:** a volume and mute for each app that is playing
 - **Separate stream mix:** a second volume for each app that only your stream hears
 - **Voice effects:** noise removal, low cut, tone and a compressor, on an extra mic that any app can use
+- **Backup:** everything you set up in one file, for a reinstall or another computer
 - **Themes:** light and dark, with Standard, Nord, Dracula, Catppuccin and Gruvbox colors
 
 ## Try it without installing
@@ -64,7 +66,7 @@ You need Rust 1.89 or newer, libusb, PipeWire and WirePlumber. The [user guide](
 
 Open **Wave:3** from your app menu and click **Allow access**. You enter your password once.
 
-You can also [build a package](docs/user-guide.md#install-as-a-package-instead) for Arch, Debian or Fedora.
+Or [build a package](docs/user-guide.md#install-as-a-package-instead) for Arch, Debian or Fedora. It needs no **Allow access**, and keeps other programs away from the mic's USB side.
 
 ## Use it from the terminal
 
@@ -76,7 +78,7 @@ wave3ctl set gain 24
 wave3ctl toggle mute
 ```
 
-The second one makes a good [keyboard shortcut](docs/user-guide.md#mute-with-a-keyboard-shortcut). See [all commands](docs/user-guide.md#the-command-line).
+`wave3ctl help` explains every command and setting, and so does `man wave3ctl`.
 
 ## Docs
 
@@ -96,7 +98,11 @@ Unlike Wave Link, the app has no VST effects and no firmware updates. The origin
 
 ## May change soon
 
-**How the app reaches the mic.** Today an access rule lets every program you run talk to the mic, any program in your session can change its settings through the service, and the password prompt names `/bin/sh`. A system-wide service that only accepts safe changes could replace all three. Installing would then need your password.
+**`install.sh`.** Packages now reach the mic through a small system service that only accepts safe changes. `install.sh` works without your password, so it can't install that service and still uses the older access rule. It may start asking for your password to do the same.
+
+## Help test it
+
+The app has only been used on one computer so far. If you have a Wave:3, a [test report](https://github.com/Aster1630/wave3-app/issues/new?template=test_report.yml) takes five minutes, and "everything works" is just as useful as a problem.
 
 ## Author and license
 

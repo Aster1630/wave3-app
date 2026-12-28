@@ -12,15 +12,16 @@ Then find what matches:
 
 | Problem | Go to |
 | --- | --- |
-| The window shows a message | [Needs permission](#your-mic-needs-permission), [permission wasn't given](#permission-wasnt-given), [no Wave:3 found](#no-wave3-found), [service isn't running](#the-background-service-isnt-running), [looking only](#looking-only), [didn't keep the change](#the-mic-didnt-keep-the-change) |
+| The window shows a message | [Needs permission](#your-mic-needs-permission), [permission wasn't given](#permission-wasnt-given), [only the person using this computer](#only-the-person-using-this-computer-can-control-the-mic), [no Wave:3 found](#no-wave3-found), [service isn't running](#the-background-service-isnt-running), [looking only](#looking-only), [didn't keep the change](#the-mic-didnt-keep-the-change) |
 | No sound, or the wrong sound | [The mic is silent](#the-mic-is-silent), [effects or mix don't start](#voice-effects-or-the-stream-mix-dont-start), [Discord or OBS has no effects](#discord-or-obs-doesnt-have-the-effects), [an app isn't in the mix](#an-app-isnt-in-the-stream-mix) |
 | Settings change or disappear | [The gain changes by itself](#the-gain-changes-by-itself), [settings don't come back](#settings-dont-come-back) |
+| Keyboard shortcuts | [They don't work](#keyboard-shortcuts-dont-work) |
 | Icons | [Yellow "W"](#the-window-has-a-yellow-w-icon), [no tray icon](#the-tray-icon-is-missing) |
 | Something else | [Report a problem](#report-a-problem) |
 
 ## "Your mic needs permission"
 
-The access rule is missing or hasn't taken effect.
+This only happens with a copy from `./install.sh`. The access rule is missing or hasn't taken effect.
 
 1. Click **Allow access** in the window and enter your password.
 2. If the message stays, unplug the mic and plug it back in.
@@ -38,6 +39,21 @@ The rule applies to the person logged in at the computer, so it doesn't work ove
 
 The password dialog was closed or the password was refused. Click **Allow access** again. If no
 dialog appears at all, your desktop has no polkit agent running, so use `wave3ctl setup` instead.
+
+## "Only the person using this computer can control the mic"
+
+With a package, only whoever is logged in at the computer itself can change the mic. This message means
+that you are connected over SSH, or that someone else's session is on the screen right now.
+
+If you are at the computer, restart polkit, which decides this, and look at the service's log:
+
+```bash
+sudo systemctl restart polkit
+```
+
+```bash
+journalctl -u wave3-usbd -n 50
+```
 
 ## "No Wave:3 found"
 
@@ -133,6 +149,19 @@ adjust microphone" in their settings. Run `wave3ctl watch` to see changes as the
 - If a settings file couldn't be read, the app moved it aside and started fresh. The old one is next to
   the new one, with a name ending in `.damaged`: mic settings are in `~/.local/state/wave3/`, and the
   app's own settings, volumes and effects are in `~/.config/wave3/`.
+
+## Keyboard shortcuts don't work
+
+**Settings** says which keys are in use, or what is wrong.
+
+- **"no key yet":** click **Change keys** and pick one. If nothing opens, look for **Wave:3** in your
+  desktop's own keyboard settings.
+- **"Your desktop doesn't offer these shortcuts right now":** your desktop has no "global shortcuts"
+  portal. Use [your desktop's own shortcuts](user-guide.md#without-the-portal) instead. The app tries
+  again every 30 seconds.
+- **The switch goes off by itself:** the question from your desktop was closed or answered with no. Turn
+  it on again to be asked again.
+- **The keys do something else:** another program uses them too. Pick different ones.
 
 ## The window has a yellow "W" icon
 

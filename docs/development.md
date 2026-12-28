@@ -9,19 +9,28 @@ wave3-gui   wave3-tray   wave3ctl
                 |
               wave3d  ──  ~/.local/state/wave3/state.json
                 |
+      D-Bus: org.aetherassembly.Wave3.Usb     (system bus, packages only)
+                |
+           wave3-usbd
+                |
         USB interface 3  ──  Wave:3
 ```
 
 One program, `wave3d`, owns the mic. Everything else asks it over D-Bus, so the window, tray and
 command line always agree. `wave3ctl --direct` is the one exception, for finding faults.
 
+`wave3-usbd` runs as root and is the only program with access to the USB device. `wave3d` and
+`wave3ctl --direct` ask it. Where it isn't installed, as with `install.sh` or a build tree, they open the
+device themselves, which needs the udev rule from **Allow access**.
+
 | Crate | What it holds |
 | --- | --- |
 | `wave3-proto` | The mic's settings block: decode, edit, check. No input or output |
-| `wave3-device` | USB access, the simulated mic, and the safe way to change a setting |
-| `wave3-ipc` | The D-Bus interface, a client for the tray and window, and the app's own preferences |
-| `wave3-sound` | App volumes, devices, voice effects and the stream mix, through PipeWire |
-| `wave3d` | The background service: connecting, restoring, remembering, and running the effects and mix |
+| `wave3-device` | USB access, the client for `wave3-usbd`, the simulated mic, and the safe way to change a setting |
+| `wave3-ipc` | The D-Bus interface, a client for the tray and window, the desktop portal, and the app's own preferences |
+| `wave3-sound` | App volumes, devices, voice effects and the stream mix, through PipeWire. Also presets and backups |
+| `wave3-usbd` | The system service: reads the mic and changes its settings for whoever polkit allows |
+| `wave3d` | The background service: connecting, restoring, remembering, keyboard shortcuts, and running the effects and mix |
 | `wave3ctl` | The command line |
 | `wave3-tray` | The tray icon |
 | `wave3-gui` | The window |
@@ -31,7 +40,9 @@ appears it restores the remembered settings, then checks again after 2.5 and 5 s
 same after the computer wakes up.
 
 The app's own preferences, such as the theme, are in `~/.config/wave3/settings.json`. The window
-writes them. The tray and `wave3d` only read them, when they need to know.
+writes them, and follows changes made by others, such as a restored backup. The tray and `wave3d` read
+them when they need to know. `wave3d` writes one thing: it switches the keyboard shortcuts off when you
+tell your desktop no.
 
 ## Sound
 
@@ -91,6 +102,10 @@ cargo test --workspace
 cargo clippy --workspace --all-targets
 ```
 
+GitHub also looks up every library in the RustSec list of known security problems, each Monday and
+whenever `Cargo.lock` changes. To do it yourself, run `cargo audit`. It fails for security problems and
+only mentions libraries that nobody maintains anymore.
+
 No test needs a mic. The notable ones:
 
 - `wave3-proto/tests/recording.rs` replays a recording of a real Wave:3 and checks that our changes
@@ -107,8 +122,8 @@ packaging/build.sh arch
 This builds a package in `target/packages/`. Use `deb`, `rpm` or `arch`, or nothing for every kind
 your computer has the tools for (`dpkg-deb`, `rpmbuild`, `makepkg`).
 
-Packages install for the whole computer and include the access rule, so nobody has to click **Allow
-access**. The service starts by itself when the window, tray or command line first asks for it.
+Packages install for the whole computer and include `wave3-usbd`, so nobody has to click **Allow
+access**. Its unit, D-Bus and polkit files are in `packaging/system/`. The service starts by itself when the window, tray or command line first asks for it.
 
 A package only runs on systems with the same glibc or newer. One built on Arch is too new for most
 other distributions, so build release packages on an old system.
@@ -143,6 +158,11 @@ Session bus, name and interface `org.aetherassembly.Wave3`, path `/org/aetherass
 | `Save` | | How many settings are remembered |
 | `Restore` | | |
 | `Forget` | | |
+| `Remembered` | | The remembered settings, by name |
+| `SetRemembered` | settings by name | How many are remembered now. Also writes them to the mic |
+| `ChangeShortcuts` | | |
+
+The property `Shortcuts` says which keyboard shortcuts work, in words for the user.
 
 The signal `StateChanged` carries the new state after every change, including changes made on the mic.
 
@@ -171,6 +191,25 @@ The state is a structure with these fields, in order. `wave3ctl status --json` p
 | `remembered` | whole number | How many settings will be restored |
 
 The settings are only meaningful when `status` is `ready` or `read-only`.
+
+### The system service
+
+System bus, name and interface `org.aetherassembly.Wave3.Usb`, path `/org/aetherassembly/Wave3/Usb`.
+
+| Method | Takes | Returns |
+| --- | --- | --- |
+| `Read` | | A reading |
+| `Change` | settings by name, at least one | A reading, taken after the change |
+
+A reading holds a number that changes when the mic was plugged in again, the control version, the
+firmware version, and the settings block. Names and limits are those of `Set`. There is deliberately no
+way to send the mic anything else.
+
+Every caller needs the polkit action `org.aetherassembly.wave3.control`, which only the active local
+session has. The service exits after a minute without calls, and D-Bus starts it again.
+
+To try it without root, run `wave3-usbd --fake` with `DBUS_SYSTEM_BUS_ADDRESS` set to a private bus that
+also has something answering as `org.freedesktop.PolicyKit1`.
 
 ## Icons
 
