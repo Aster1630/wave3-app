@@ -11,6 +11,16 @@ Your settings come back after you unplug the mic or restart. It also has app vol
 
 > **Status:** everything works with one real Wave:3 so far, with firmware 1.2.4 (control version 5.4), on CachyOS. The Debian and Fedora packages haven't been tried on those systems yet.
 
+## What it does
+
+- **Microphone:** gain, mute, Clipguard, low cut, gain lock, headphone volume, monitor mix and the light ring
+- **Level meter and auto gain:** see how loud you are, or talk for 6 seconds and let the app set the gain
+- **Presets:** switch between setups from the window, the tray or a keyboard shortcut
+- **App volumes:** a volume and mute for each app that is playing
+- **Separate stream mix:** a second volume for each app that only your stream hears
+- **Voice effects:** noise removal, low cut, tone and a compressor, on an extra mic that any app can use
+- **Themes:** light and dark, with Standard, Nord, Dracula, Catppuccin and Gruvbox colors
+
 ## Try it without installing
 
 ```bash
@@ -21,13 +31,27 @@ This opens the app with a simulated mic and never changes your real one's settin
 
 ## Install
 
-You need Rust 1.89 or newer, libusb, PipeWire and WirePlumber. Then, from this folder:
+You need Rust 1.89 or newer, libusb, PipeWire and WirePlumber. The [user guide](docs/user-guide.md#install) lists the package names for Arch, Debian, Ubuntu and Fedora. Then, from this folder:
 
 ```bash
 ./install.sh
 ```
 
 Open **Wave:3** from your app menu and click **Allow access**. You enter your password once.
+
+You can also [build a package](docs/user-guide.md#install-as-a-package-instead) for Arch, Debian or Fedora.
+
+## Use it from the terminal
+
+```bash
+wave3ctl set gain 24
+```
+
+```bash
+wave3ctl toggle mute
+```
+
+The second one makes a good [keyboard shortcut](docs/user-guide.md#mute-with-a-keyboard-shortcut). See [all commands](docs/user-guide.md#the-command-line).
 
 ## Docs
 
@@ -47,8 +71,7 @@ Unlike Wave Link, the app has no VST effects and no firmware updates. The origin
 
 ## May change soon
 
-**How the app reaches the mic.** Today an access rule lets every program you run talk to the mic, any program in your session can change its settings through the service, and the password prompt names
-`/bin/sh`. A system-wide service that only accepts safe changes could replace all three. Installing would then need your password.
+**How the app reaches the mic.** Today an access rule lets every program you run talk to the mic, any program in your session can change its settings through the service, and the password prompt names `/bin/sh`. A system-wide service that only accepts safe changes could replace all three. Installing would then need your password.
 
 ## Author and license
 

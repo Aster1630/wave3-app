@@ -8,6 +8,16 @@ wave3ctl status
 
 If your terminal can't find `wave3ctl`, use the full path, `~/.local/bin/wave3ctl`.
 
+Then find what matches:
+
+| Problem | Go to |
+| --- | --- |
+| The window shows a message | [Needs permission](#your-mic-needs-permission), [permission wasn't given](#permission-wasnt-given), [no Wave:3 found](#no-wave3-found), [service isn't running](#the-background-service-isnt-running), [looking only](#looking-only), [didn't keep the change](#the-mic-didnt-keep-the-change) |
+| No sound, or the wrong sound | [The mic is silent](#the-mic-is-silent), [effects or mix don't start](#voice-effects-or-the-stream-mix-dont-start), [Discord or OBS has no effects](#discord-or-obs-doesnt-have-the-effects), [an app isn't in the mix](#an-app-isnt-in-the-stream-mix) |
+| Settings change or disappear | [The gain changes by itself](#the-gain-changes-by-itself), [settings don't come back](#settings-dont-come-back) |
+| Icons | [Yellow "W"](#the-window-has-a-yellow-w-icon), [no tray icon](#the-tray-icon-is-missing) |
+| Something else | [Report a problem](#report-a-problem) |
+
 ## "Your mic needs permission"
 
 The access rule is missing or hasn't taken effect.

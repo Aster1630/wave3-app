@@ -1,5 +1,6 @@
 # User guide
 
+- [Quick start](#quick-start)
 - [Install](#install)
 - [Allow access](#allow-access)
 - [The window](#the-window)
@@ -12,6 +13,14 @@
 - [What is remembered](#what-is-remembered)
 - [Update or uninstall](#update-or-uninstall)
 
+## Quick start
+
+1. [Install the app](#install) and open **Wave:3** from your app menu.
+2. If it says your mic needs permission, click [**Allow access**](#allow-access).
+3. Click **Auto gain** and talk the way you normally do until it's done.
+4. Click **Hear yourself** to check how you sound.
+5. Type a name under **Presets** and click **Save current**, so you can always come back to this.
+
 ## Install
 
 You need:
@@ -21,9 +30,14 @@ You need:
 - PipeWire and WirePlumber, for the level meter, the mixer and voice effects
 - polkit (`pkexec`), for the **Allow access** button
 
-On Arch and CachyOS the packages are `rust`, `libusb`, `pipewire`, `pipewire-audio`,
-`wireplumber` and `polkit`.
-The app has only been built on CachyOS so far.
+| System | Packages |
+| --- | --- |
+| Arch, CachyOS | `rust libusb pipewire pipewire-audio wireplumber polkit` |
+| Debian, Ubuntu | `build-essential pkg-config libusb-1.0-0-dev pipewire-bin wireplumber pkexec`, and Rust from [rustup.rs](https://rustup.rs) if yours is older than 1.89 |
+| Fedora | `cargo pkgconf-pkg-config libusb1-devel pipewire-utils wireplumber polkit` |
+
+The app is used on CachyOS, and every change is built and tested on Ubuntu. Nobody has tried it on
+Fedora yet.
 
 From the project folder:
 
@@ -46,19 +60,24 @@ every login after that.
 
 ### Install as a package instead
 
-A package also includes the access rule, so you can skip **Allow access**. On Arch and CachyOS:
+A package also includes the access rule, so you can skip **Allow access**. This builds one for the
+system you're on, in `target/packages/`:
 
 ```bash
-packaging/build.sh arch
+packaging/build.sh
 ```
 
-```bash
-sudo pacman -U target/packages/wave3-app-*.pkg.tar.zst
-```
+| System | Install it | Remove it |
+| --- | --- | --- |
+| Arch, CachyOS | `sudo pacman -U target/packages/*.pkg.tar.zst` | `sudo pacman -R wave3-app` |
+| Debian, Ubuntu | `sudo apt install ./target/packages/*.deb` | `sudo apt remove wave3-app` |
+| Fedora | `sudo dnf install ./target/packages/*.rpm` | `sudo dnf remove wave3-app` |
+
+Building on Fedora also needs `rpm-build`. The Debian and Fedora packages haven't been used with a
+real mic yet.
 
 Use either a package or `./install.sh`, not both. If you used `./install.sh` before, run
-`./install.sh --uninstall` first, because its copy would be used instead of the package's. To remove
-the package, run `sudo pacman -R wave3-app`.
+`./install.sh --uninstall` first, because its copy would be used instead of the package's.
 
 ## Allow access
 
@@ -149,6 +168,8 @@ Good to know:
   apps that aren't playing, and removes those.
 
 ## Voice effects
+
+<img src="images/effects.png" alt="The Voice effects page: noise removal, low cut, tone and compressor" width="720">
 
 Turning this on adds a second mic called **Wave:3 with effects**. Pick it in Discord, OBS or any
 other app. The normal mic stays as it is, so an app that uses that one hears no effects.

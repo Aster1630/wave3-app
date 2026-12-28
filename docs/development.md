@@ -113,6 +113,25 @@ access**. The service starts by itself when the window, tray or command line fir
 A package only runs on systems with the same glibc or newer. One built on Arch is too new for most
 other distributions, so build release packages on an old system.
 
+## Make a release
+
+GitHub builds the packages for everyone else, on systems old enough for them to work widely.
+
+1. Set the version in `Cargo.toml` and run `cargo check`, which updates `Cargo.lock`.
+2. In [CHANGELOG.md](../CHANGELOG.md), give the version its date in place of "Not released yet".
+3. Push that, then open **Actions → Release → Run workflow** on GitHub. This tests the app and builds
+   and installs every package without releasing anything. The packages are attached to the run.
+4. If it passed, push the tag:
+
+   ```bash
+   git tag v0.0.1 && git push origin v0.0.1
+   ```
+
+5. The same steps run again and end with a draft release: packages for Arch, Debian and Fedora,
+   their checksums, and this version's part of the changelog. Read it and click **Publish release**.
+
+It stops early if the tag, `Cargo.toml` and the changelog don't agree.
+
 ## D-Bus interface
 
 Session bus, name and interface `org.aetherassembly.Wave3`, path `/org/aetherassembly/Wave3`.
@@ -156,5 +175,6 @@ The settings are only meaningful when `status` is `ready` or `read-only`.
 ## Icons
 
 `packaging/org.aetherassembly.Wave3.svg` is the app icon. `org.aetherassembly.Wave3-small.svg` is a
-simpler one for 24 px and below. `install.sh` installs both under the same name, in different size
+simpler one for 24 px and below. The three bars stand for Wave:3. Edges in the big one sit on multiples
+of 4, which keeps them sharp at 32 and 64 px. `install.sh` installs both under the same name, in different size
 folders. The tray uses your theme's own microphone icons, because they change to show mute.
