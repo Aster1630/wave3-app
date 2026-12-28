@@ -6,8 +6,33 @@ A settings app for the Elgato Wave:3 microphone. Change gain, Clipguard, low cut
 
 Your settings come back after you unplug the mic or restart. It also has app volumes, voice effects and a separate mix for your stream. It works offline, with no account and no telemetry.
 
+## Screenshots
+
+Click one to open it.
+
+<details>
+<summary>Microphone</summary>
+<br>
 <img src="docs/images/window.png" alt="The Microphone page: gain, level, processing, headphones, dial and presets" width="720">
+</details>
+
+<details>
+<summary>Mixer</summary>
+<br>
 <img src="docs/images/mixer.png" alt="The Mixer page: devices, and two volumes for each app" width="720">
+</details>
+
+<details>
+<summary>Voice effects</summary>
+<br>
+<img src="docs/images/effects.png" alt="The Voice effects page: noise removal, low cut, tone and compressor" width="720">
+</details>
+
+<details>
+<summary>Settings</summary>
+<br>
+<img src="docs/images/settings.png" alt="The Settings page: theme, size, tray icon and remembered mic settings" width="720">
+</details>
 
 > **Status:** everything works with one real Wave:3 so far, with firmware 1.2.4 (control version 5.4), on CachyOS. The Debian and Fedora packages haven't been tried on those systems yet.
 
