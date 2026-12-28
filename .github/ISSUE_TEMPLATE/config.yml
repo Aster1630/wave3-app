@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting
+    url: https://wiki.aetherassembly.org/wave3/troubleshooting.html
+    about: What each message means and how to fix common problems
+  - name: Security problem
+    url: https://github.com/Aster1630/wave3-app/blob/main/.github/SECURITY.md
+    about: Please report these by email, not in a public issue

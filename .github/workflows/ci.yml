@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: clippy
+      - name: Install libraries
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libusb-1.0-0-dev
+      - name: Lint
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # No test needs a mic or a desktop.
+      - name: Test
+        run: cargo test --locked --workspace
+      - name: Check scripts
+        run: shellcheck -S warning install.sh try.sh packaging/build.sh packaging/deb/postinst packaging/deb/postrm

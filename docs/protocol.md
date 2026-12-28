@@ -30,14 +30,15 @@ Numbers are signed little-endian 8.8 fixed point.
 | 10–11 | Monitor mix | 0 (mic) to 100 (computer) %, step 5 |
 | 12 | Dial controls | 1 mic, 2 headphones, 3 mix |
 | 13 | "All LEDs off" | 0, 1; two projects saw no effect, so the app leaves it alone |
-| 14 | Flip lights (not confirmed on a mic) | 0, 1 |
-| 15 | Gain lock (not confirmed on a mic) | 0, 1 |
+| 14 | Flip lights | 0, 1 |
+| 15 | Gain lock | 0, 1 |
 
 ## Where other notes differ
 
 The wave3-research README describes a different layout. This app follows Pipemic, LibreWave and
 abduldotdev/wave3, which agree with each other. Pipemic also recorded a mic (control version 5.3)
-while its settings were changed in Wave Link, which confirms bytes 0 to 12. So:
+while its settings were changed in Wave Link, which confirms bytes 0 to 12. Bytes 14 and 15 were
+confirmed by trying them with this app on a real mic. So:
 
 - Bytes 10, 11 and 13 aren't ring colors, 14 isn't the monitor mix and 15 isn't brightness.
   This mic has no color or brightness setting. The ring is white when live and red when muted.
@@ -49,5 +50,9 @@ while its settings were changed in Wave Link, which confirms bytes 0 to 12. So:
 ## Safety rules in the code
 
 - Writes only on API 5.3 and 5.4, and only if every byte in the block is plausible.
-- Every write is read, change one field, write, read back, compare.
+- Every write is read, change one field, write, read back, compare. No other program can use the
+  controls in between.
 - `snd-usb-audio` is never detached.
+
+These rules only bind this app. The access rule lets every program you run talk to the mic, because a
+udev rule can't allow some requests and not others.

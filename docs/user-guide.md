@@ -71,6 +71,9 @@ Open **Wave:3** from the app menu and click **Allow access**. After you enter yo
 one rule, `/etc/udev/rules.d/70-wave3.rules`, that lets whoever is logged in at the computer control
 this one mic. You only do this once.
 
+The password prompt says it wants to run `/bin/sh`. That is this app adding the rule. It can't show its
+own name there, because nothing of it is installed for the whole computer yet.
+
 To do it by hand, run `wave3ctl setup` and paste the command it prints.
 
 If the window still says the mic needs permission, unplug the mic and plug it back in.
@@ -93,7 +96,7 @@ mic updates the window too.
 | **Hear yourself** | Records 5 seconds and plays them back on your default output. With voice effects on, you hear those too |
 | **Clipguard** | Catches sudden loud peaks so they don't distort |
 | **Low cut** | Removes rumble and desk bumps |
-| **Gain lock** | Meant to stop other apps from changing the gain. Not confirmed on a real mic yet |
+| **Gain lock** | Stops other apps from changing the gain |
 | **Volume** | Headphone volume, -60 to 0 dB |
 | **You hear** | What you hear in the headphones: your own mic, the computer, or a mix |
 | **Mute headphones** | Silences the headphone output |
@@ -142,6 +145,8 @@ Good to know:
 - An app that you gave its own output device stays on that device and isn't in the mix.
 - Muting the mic itself mutes it for the stream too.
 - Turning the mix off puts every app back to playing normally.
+- Volumes are kept for the next time an app plays. **Forget closed apps** appears when there are some for
+  apps that aren't playing, and removes those.
 
 ## Voice effects
 
@@ -174,8 +179,7 @@ Changes apply right away.
 | **Flip lights** | Turns the light ring around, for a mic mounted upside down |
 | **Put them back automatically** | Whether [remembered settings](#what-is-remembered) go back to the mic after unplugging, restarting or sleep |
 
-*Flip lights* comes from other projects' notes, and nobody has confirmed it on a real mic yet. It only
-shows while a mic is connected.
+*Flip lights* only shows while a mic is connected.
 
 The version, author and license are here too. These choices are kept in
 `~/.config/wave3/settings.json`. Delete that file to go back to the defaults.

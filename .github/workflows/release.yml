@@ -1,0 +1,93 @@
+name: Release
+
+# Push a tag such as v0.0.1. This builds the packages and puts them in a draft
+# release, which stays hidden until someone publishes it on GitHub.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    name: Create draft release
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check that the tag matches the app's version
+        run: grep -qxF "version = \"${TAG#v}\"" Cargo.toml
+      - name: Create it, with this version's part of the changelog
+        run: |
+          awk -v version="${TAG#v}" '/^## /{here = ($2 == version); next} here' CHANGELOG.md > notes.md
+          grep -q . notes.md
+          gh release create "$TAG" --draft --verify-tag --title "Wave:3 for Linux ${TAG#v}" --notes-file notes.md
+
+  # Packages only run on systems at least as new as the one that built them, so
+  # this uses an old one.
+  deb-and-rpm:
+    name: Debian and Fedora (${{ matrix.os }})
+    needs: draft
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libusb-1.0-0-dev rpm
+      - run: packaging/build.sh deb rpm
+      - run: gh release upload "$TAG" target/packages/*.deb target/packages/*.rpm
+
+  arch:
+    name: Arch
+    needs: draft
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm git github-cli libusb rust
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # makepkg refuses to run as root.
+      - name: Build
+        run: |
+          useradd --create-home builder
+          chown -R builder .
+          runuser -u builder -- env HOME=/home/builder packaging/build.sh arch
+      - run: gh release upload "$TAG" target/packages/*.pkg.tar.zst
+
+  checksums:
+    name: Checksums
+    needs: [deb-and-rpm, arch]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - run: |
+          gh release download "$TAG" --dir packages
+          cd packages
+          sha256sum -- * > ../SHA256SUMS
+          gh release upload "$TAG" ../SHA256SUMS

@@ -1,0 +1,64 @@
+name: Bug report
+description: Something doesn't work
+title: "[Bug] "
+labels: ["bug"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please remove anything private before you post it.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `wave3ctl status --json`
+      description: Shows the mic's firmware and settings. It doesn't include your name or serial number.
+      render: json
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Run `wave3ctl -V`, or look at the bottom of the Settings page
+      placeholder: "0.0.1"
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and desktop
+      placeholder: "Fedora 44, GNOME"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - install.sh
+        - Arch package
+        - Debian package (.deb)
+        - Fedora package (.rpm)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Service log
+      description: "Run `journalctl --user -u wave3d -n 50 --no-pager -o cat`"
+      render: text

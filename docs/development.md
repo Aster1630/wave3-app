@@ -41,7 +41,8 @@ writes them. The tray and `wave3d` only read them, when they need to know.
 The window writes choices to `~/.config/wave3/sound.json`. While effects or the mix are on, `wave3d`
 runs one extra process, `pipewire -c $XDG_RUNTIME_DIR/wave3/helper.conf`, which holds all virtual
 devices. It ends together with `wave3d`. If it crashes, its devices disappear, apps go back to normal
-playback, and `wave3d` starts it again up to four times.
+playback, and `wave3d` starts it again up to four times. When PipeWire itself restarts, `wave3d` asks
+for it every two seconds and then starts the helper anew.
 
 ```text
 app ─ wave3.slot.N ─┬─ wave3.hear.N ─ your output
@@ -65,9 +66,11 @@ These are deliberate. Please keep them.
 - Send only class requests (`0xA1`, `0x21`), never vendor requests. Vendor requests have put a Wave:3
   into firmware-update mode.
 - Change settings only through `wave3_device::update`. It reads the whole block, changes one part,
-  writes it and reads it back.
+  writes it and reads it back. It holds interface 3 the whole time, so `wave3d` and
+  `wave3ctl --direct` can't undo each other's changes.
 - Write only to control versions in `KNOWN_APIS`, and only when every value in the block makes sense.
-- Never detach `snd-usb-audio`. Claim interface 3 alone, for one transfer at a time.
+- Never detach `snd-usb-audio`. Claim interface 3 alone, for one read or one change at a
+  time.
 - Leave bytes nobody understands as they were.
 
 The bytes themselves are described in [protocol.md](protocol.md).

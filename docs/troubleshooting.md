@@ -120,8 +120,9 @@ adjust microphone" in their settings. Run `wave3ctl watch` to see changes as the
   systemctl --user is-enabled wave3d
   ```
 
-- If the settings file was damaged, the app moved it to `~/.local/state/wave3/state.json.damaged` and
-  started fresh.
+- If a settings file couldn't be read, the app moved it aside and started fresh. The old one is next to
+  the new one, with a name ending in `.damaged`: mic settings are in `~/.local/state/wave3/`, and the
+  app's own settings, volumes and effects are in `~/.config/wave3/`.
 
 ## The window has a yellow "W" icon
 

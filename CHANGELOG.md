@@ -32,6 +32,9 @@ The first version. Not released yet.
 
 ### Not confirmed yet
 
-- *Flip lights* and *Gain lock* on a real mic
-- The mixer, stream mix and voice effects, which have only been tested with simulated devices
 - The Debian and Fedora packages on those systems
+
+### May change soon
+
+- How the app reaches the mic: the access rule, the open D-Bus interface and the password prompt for
+  `/bin/sh`
