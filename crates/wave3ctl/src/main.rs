@@ -203,8 +203,8 @@ async fn through_service(command: Command) -> Result<(), String> {
                 return Ok(());
             };
             let preset = all.get(&name).ok_or_else(|| format!("there is no preset called '{name}'"))?;
-            for (setting, value) in preset {
-                mic.set(setting, value).await.map_err(err)?;
+            for (setting, value) in presets::settings(preset) {
+                mic.set(setting.name(), value).await.map_err(err)?;
             }
             println!("now using {name}");
         }

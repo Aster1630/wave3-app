@@ -45,7 +45,7 @@ impl Service {
         value: String,
     ) -> fdo::Result<String> {
         let result = self.0.engine().set(&setting, &value);
-        self.announce(&emitter).await?;
+        self.announce(&emitter).await;
         result.map(|v| v.to_string()).map_err(fdo::Error::Failed)
     }
 
@@ -54,19 +54,19 @@ impl Service {
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> fdo::Result<u32> {
         let result = self.0.engine().save();
-        self.announce(&emitter).await?;
+        self.announce(&emitter).await;
         result.map_err(fdo::Error::Failed)
     }
 
     async fn restore(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> fdo::Result<()> {
         let result = self.0.engine().restore();
-        self.announce(&emitter).await?;
+        self.announce(&emitter).await;
         result.map_err(fdo::Error::Failed)
     }
 
     async fn forget(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> fdo::Result<()> {
         let result = self.0.engine().forget();
-        self.announce(&emitter).await?;
+        self.announce(&emitter).await;
         result.map_err(fdo::Error::Failed)
     }
 
@@ -75,9 +75,12 @@ impl Service {
 }
 
 impl Service {
-    async fn announce(&self, emitter: &SignalEmitter<'_>) -> zbus::Result<()> {
+    /// The change is already made by now, so trouble here isn't the caller's.
+    async fn announce(&self, emitter: &SignalEmitter<'_>) {
         let snapshot = self.0.engine().snapshot();
-        Self::state_changed(emitter, snapshot).await
+        if let Err(e) = Self::state_changed(emitter, snapshot).await {
+            eprintln!("could not announce a change: {e}");
+        }
     }
 }
 

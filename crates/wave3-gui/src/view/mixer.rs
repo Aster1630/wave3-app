@@ -89,7 +89,23 @@ fn volumes<'a>(app: &'a App, graph: &Graph, wide: bool) -> Element<'a, Message> 
         table = table.push(line(wide, playing.name.clone(), strips));
     }
     let empty = apps.is_empty().then(|| hint("Nothing is playing. Apps show up here when they make sound."));
-    group("Volumes", column![table, empty])
+    let closed = app.closed_apps().len();
+    let forget = (closed > 0).then(|| {
+        let saved = match closed {
+            1 => "1 closed app has a saved volume.".to_string(),
+            n => format!("{n} closed apps have saved volumes."),
+        };
+        row![
+            container(hint(saved)).width(Fill),
+            button(text("Forget closed apps").size(SMALL))
+                .padding([4, 10])
+                .style(style::quiet)
+                .on_press(Message::ForgetClosedApps),
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center)
+    });
+    group("Volumes", column![table, empty, forget])
 }
 
 /// A name and what belongs to it. Without much room, two sliders need a line of

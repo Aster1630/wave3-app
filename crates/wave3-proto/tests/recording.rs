@@ -1,7 +1,8 @@
 //! Replays a recording made from a real Wave:3 while each control was changed
 //! in Elgato's Wave Link. Source: Pipemic docs/wave3-config-watch.log,
 //! Copyright (c) 2026 David Boulay, MIT License (LICENSES/Pipemic-MIT.txt).
-//! It covers bytes 0-12. LED flip (14) and gain lock (15) were never recorded.
+//! It covers bytes 0-12. LED flip (14) and gain lock (15) aren't in it; they were
+//! tried by hand on a real mic with this app.
 
 use wave3_proto::{Config, Field};
 

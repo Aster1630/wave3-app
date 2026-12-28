@@ -36,12 +36,20 @@ pub fn capture(state: &Snapshot) -> Preset {
         .collect()
 }
 
-pub fn apply(client: &Client, preset: &Preset) {
-    for (name, value) in preset {
-        match name.parse::<Field>() {
-            Ok(field) if field.is_remembered() => client.set(field, value),
-            _ => eprintln!("ignoring '{name}' in a preset"),
+/// What a preset may change. The file could have been edited by hand.
+pub fn settings(preset: &Preset) -> impl Iterator<Item = (Field, &str)> {
+    preset.iter().filter_map(|(name, value)| match name.parse::<Field>() {
+        Ok(field) if field.is_remembered() => Some((field, value.as_str())),
+        _ => {
+            eprintln!("ignoring '{name}' in a preset");
+            None
         }
+    })
+}
+
+pub fn apply(client: &Client, preset: &Preset) {
+    for (field, value) in settings(preset) {
+        client.set(field, value);
     }
 }
 
@@ -64,6 +72,9 @@ mod tests {
         assert!(matches(&state, &calls));
         state.gain = 10.0;
         assert!(!matches(&state, &calls));
+
+        let edited = Preset::from(["gain", "mute", "dial", "?"].map(|n| (n.into(), "1".into())));
+        assert_eq!(settings(&edited).collect::<Vec<_>>(), [(Field::Gain, "1")]);
 
         let folder = std::env::temp_dir().join(format!("wave3-presets-{}", std::process::id()));
         let path = folder.join("presets.json");

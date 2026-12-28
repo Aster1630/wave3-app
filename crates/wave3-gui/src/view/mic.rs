@@ -19,7 +19,8 @@ pub fn page(app: &App, wide: bool) -> Element<'_, Message> {
                 "Your mic needs permission",
                 "The Wave:3 is plugged in, but Linux only lets the administrator change its \
                  settings. This adds one small rule that lets you do it. You'll be asked for \
-                 your password once.",
+                 your password once. The prompt will say it's for /bin/sh. That's this app adding \
+                 the rule.",
                 Some(("Allow access", Message::GrantAccess)),
                 app.busy,
             ),

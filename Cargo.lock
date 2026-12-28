@@ -3054,6 +3054,7 @@ dependencies = [
  "futures-lite",
  "iced",
  "iced_test",
+ "serde",
  "serde_json",
  "wave3-device",
  "wave3-ipc",

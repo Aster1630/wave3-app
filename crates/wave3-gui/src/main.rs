@@ -23,11 +23,11 @@ use wave3_device::{UDEV_RELOAD, UDEV_RULE, UDEV_RULE_PATH};
 use wave3_ipc::client::{Client, Event};
 use wave3_ipc::prefs::Prefs;
 use wave3_ipc::presets::{self, Presets};
-use wave3_ipc::{Snapshot, launch};
+use wave3_ipc::{Snapshot, files, launch};
 use wave3_proto::Field;
 use wave3_sound::control::{Change, Controls};
 use wave3_sound::graph::{Graph, watch};
-use wave3_sound::prefs::{Effects, SoundPrefs};
+use wave3_sound::prefs::{AppLevels, Effects, SoundPrefs};
 use wave3_sound::{EFFECTS_MIC, MIC_SEND, hear, send};
 
 /// This many 50 ms readings of pure zeros mean the mic is stuck.
@@ -149,6 +149,7 @@ enum Message {
     MixDone,
     UseDevice(u32),
     StreamMix(bool),
+    ForgetClosedApps,
     Effects(Effects),
     /// The same, but while a slider moves: don't save yet.
     EffectsMoving(Effects),
@@ -184,10 +185,13 @@ fn show_tray() {
 }
 
 fn load() -> App {
+    let mut trouble = Vec::new();
+    let prefs_path = usable::<Prefs>(Prefs::path(), &mut trouble);
+    let sound_path = usable::<SoundPrefs>(SoundPrefs::path(), &mut trouble);
     let mut app = App {
         prefs: Prefs::load(),
-        prefs_path: Prefs::path(),
-        sound_path: SoundPrefs::path(),
+        prefs_path,
+        sound_path,
         controls: Some(Controls::start(|why| eprintln!("{why}"))),
         noise_plugin: wave3_sound::helper::noise_plugin().is_some(),
         ..Default::default()
@@ -197,10 +201,29 @@ fn load() -> App {
         match presets::load(&path) {
             Ok(presets) => (app.presets, app.presets_path) = (presets, Some(path)),
             // Without a path nothing is saved, so the damaged file stays as it is.
-            Err(e) => app.notice = Some(format!("Your presets couldn't be read: {e}")),
+            Err(e) => trouble.push(format!("Your presets couldn't be read: {e}")),
         }
     }
+    app.notice = (!trouble.is_empty()).then(|| trouble.join("\n"));
     app
+}
+
+/// The path of a file with choices, or `None` if saving would destroy it.
+fn usable<T: serde::de::DeserializeOwned>(
+    path: Option<PathBuf>,
+    trouble: &mut Vec<String>,
+) -> Option<PathBuf> {
+    let path = path?;
+    match files::rescue::<T>(&path) {
+        Ok(moved) => {
+            trouble.extend(moved);
+            Some(path)
+        }
+        Err(why) => {
+            trouble.push(format!("{why}. Changes won't be saved."));
+            None
+        }
+    }
 }
 
 fn main() -> iced::Result {
@@ -378,6 +401,12 @@ fn update(app: &mut App, message: Message) -> Task<Message> {
             app.save_sound();
             return app.wait();
         }
+        // Not the ones that are playing: they would suddenly get louder.
+        Message::ForgetClosedApps => {
+            let closed = app.closed_apps();
+            app.sound.mix.apps.retain(|name, _| !closed.contains(name));
+            app.save_sound();
+        }
         Message::Effects(effects) => {
             let switched = app.sound.effects.on != effects.on;
             app.sound.effects = effects;
@@ -450,6 +479,14 @@ impl App {
         let Some(path) = &self.sound_path else { return };
         self.notice =
             self.sound.save(path).err().map(|e| format!("Your choice couldn't be saved: {e}"));
+    }
+
+    /// Apps with a stream mix volume that aren't playing right now.
+    fn closed_apps(&self) -> Vec<String> {
+        let Some(graph) = &self.graph else { return Vec::new() };
+        let playing = graph.apps();
+        let saved = self.sound.mix.apps.iter().filter(|(_, l)| **l != AppLevels::default());
+        saved.map(|(name, _)| name).filter(|n| playing.iter().all(|a| a.name != **n)).cloned().collect()
     }
 
     /// Without the stream mix, volumes belong to the apps and the desktop

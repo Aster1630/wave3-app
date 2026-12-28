@@ -3,7 +3,7 @@ use iced::{Point, Settings, Size as Area};
 use iced_test::Simulator;
 use wave3_ipc::Status;
 use wave3_ipc::prefs::{Colors, Look, Size, TrayClick};
-use wave3_sound::prefs::LowCut;
+use wave3_sound::prefs::{Level, LowCut};
 
 const WINDOW: Area = Area::new(980.0, 640.0);
 
@@ -303,6 +303,23 @@ fn in_the_stream_mix_both_volumes_are_separate_and_kept() {
 }
 
 #[test]
+fn only_closed_apps_are_forgotten() {
+    let path = folder("forget").join("sound.json");
+    let mut app = mixer(true);
+    app.sound_path = Some(path.clone());
+    assert!(show(&app, WINDOW).find("Forget closed apps").is_err(), "nothing to forget");
+    let quiet = AppLevels { hear: Level { volume: 0.2, mute: false }, ..Default::default() };
+    for name in ["Zen", "Old game", "Old player"] {
+        app.sound.mix.apps.insert(name.into(), quiet);
+    }
+    assert!(show(&app, WINDOW).find("2 closed apps have saved volumes.").is_ok());
+    press(&mut app, "Forget closed apps");
+    let kept = SoundPrefs::load(&path).mix.apps;
+    assert_eq!(kept.keys().collect::<Vec<_>>(), ["Zen"], "it's playing, so it stays quiet");
+    std::fs::remove_dir_all(folder("forget")).unwrap();
+}
+
+#[test]
 fn effects_are_saved_when_the_slider_is_let_go() {
     let path = folder("effects").join("sound.json");
     let mut app = on(Page::Effects, ready());
@@ -369,6 +386,9 @@ fn states(look: Look) -> Vec<(&'static str, Area, App)> {
         App { graph: Some(Graph::parse(running).unwrap()), ..on(Page::Effects, ready()) };
     effects.sound.effects =
         Effects { on: true, bass: -2.0, treble: 3.5, compressor: 40.0, ..Default::default() };
+    let mut closed = mixer(true);
+    let quiet = AppLevels { hear: Level { volume: 0.2, mute: false }, ..Default::default() };
+    closed.sound.mix.apps.insert("Old game".into(), quiet);
     let narrow = Area::new(640.0, 900.0);
     let colored = |page, colors| {
         let mut app = on(page, Snapshot { mute: page == Page::Effects, ..ready() });
@@ -392,7 +412,7 @@ fn states(look: Look) -> Vec<(&'static str, Area, App)> {
         ("gruvbox", WINDOW, colored(Page::Effects, Colors::Gruvbox)),
         ("narrow-settings", narrow, on(Page::Settings, ready())),
         ("narrow", narrow, on(Page::Mic, ready())),
-        ("narrow-mixer", narrow, mixer(true)),
+        ("narrow-mixer", narrow, closed),
     ];
     for (_, _, app) in &mut states {
         app.prefs.look = look;

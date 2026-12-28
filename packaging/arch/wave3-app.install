@@ -7,3 +7,8 @@ post_install() {
 post_upgrade() {
   post_install
 }
+
+post_remove() {
+  # Forget the access rule, as on Debian and Fedora.
+  udevadm control --reload || true
+}

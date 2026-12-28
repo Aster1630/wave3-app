@@ -10,6 +10,9 @@ use wave3_proto::{Field, Value};
 /// Shortest time between two writes to disk.
 const BETWEEN_WRITES: Duration = Duration::from_secs(2);
 
+/// Setting names and values, as they are in the file.
+type Raw = BTreeMap<String, String>;
+
 #[derive(Default)]
 pub struct Store {
     path: Option<PathBuf>,
@@ -28,25 +31,19 @@ impl Store {
 
     /// A damaged file is set aside rather than overwritten.
     pub fn load(path: PathBuf) -> Self {
-        let settings = match std::fs::read_to_string(&path) {
-            Ok(text) => match serde_json::from_str::<BTreeMap<String, String>>(&text) {
-                Ok(raw) => parse(raw),
-                Err(e) => {
-                    let aside = path.with_extension("json.damaged");
-                    eprintln!("{} is damaged ({e}); moving it to {}", path.display(), aside.display());
-                    if let Err(e) = std::fs::rename(&path, &aside) {
-                        eprintln!("could not move it: {e}");
-                    }
-                    BTreeMap::new()
-                }
-            },
-            Err(e) if e.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
-            Err(e) => {
-                eprintln!("could not read {}: {e}", path.display());
-                BTreeMap::new()
+        match files::rescue::<Raw>(&path) {
+            Ok(None) => {}
+            Ok(Some(moved)) => eprintln!("{moved}"),
+            Err(why) => {
+                eprintln!("{why}; nothing will be remembered");
+                return Self::default();
             }
-        };
-        Self { path: Some(path), settings, ..Default::default() }
+        }
+        let raw = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Raw>(&text).ok())
+            .unwrap_or_default();
+        Self { path: Some(path), settings: parse(raw), ..Default::default() }
     }
 
     pub fn settings(&self) -> Vec<(Field, Value)> {
@@ -97,7 +94,7 @@ impl Store {
     }
 }
 
-fn parse(raw: BTreeMap<String, String>) -> BTreeMap<Field, Value> {
+fn parse(raw: Raw) -> BTreeMap<Field, Value> {
     let mut settings = BTreeMap::new();
     for (name, text) in raw {
         let parsed = name.parse::<Field>().and_then(|f| Ok((f, f.parse_value(&text)?)));

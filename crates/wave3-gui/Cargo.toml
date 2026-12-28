@@ -14,6 +14,7 @@ wave3-device.workspace = true
 wave3-ipc.workspace = true
 wave3-proto.workspace = true
 wave3-sound.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 zbus.workspace = true
 futures-lite = "2"

@@ -37,8 +37,10 @@ for s in $small_sizes; do
 done
 touch "$icons"  # tells desktops their icon cache is out of date
 mkdir -p "$apps" "$(dirname "$autostart")"
-sed "s|@BIN@|$bin|" packaging/org.aetherassembly.Wave3.desktop > "$apps/org.aetherassembly.Wave3.desktop"
-sed "s|@BIN@|$bin|" packaging/wave3-tray.desktop > "$autostart"
+# Quoted, in case the path has spaces.
+exec_path=$(printf %s "$bin" | sed 's/[&|\\]/\\&/g')
+sed "s|@BIN@/\(.*\)|\"$exec_path/\1\"|" packaging/org.aetherassembly.Wave3.desktop > "$apps/org.aetherassembly.Wave3.desktop"
+sed "s|@BIN@/\(.*\)|\"$exec_path/\1\"|" packaging/wave3-tray.desktop > "$autostart"
 
 systemctl --user daemon-reload
 systemctl --user enable wave3d.service
